@@ -9,7 +9,7 @@ PODS:
   - shared_preferences_foundation (0.0.1):
     - Flutter
     - FlutterMacOS
-  - suprsend_flutter_sdk (3.0.0):
+  - suprsend_flutter_sdk (3.1.0):
     - Flutter
     - SuprSendSwift (~> 2.0)
   - SuprSendSwift (2.0.0)
@@ -47,7 +47,7 @@ SPEC CHECKSUMS:
   integration_test: 2d03ab552da9a1f408709a6acf3d7ca4cb3cb307
   permission_handler_apple: 92d754bbaa7361d436db2d6c3c1c2a0fdcec462e
   shared_preferences_foundation: 9e1978ff2562383bd5676f64ec4e9aa8fa06a6f7
-  suprsend_flutter_sdk: 908662d89f4b6aabfca0b467c03978cd930a3eeb
+  suprsend_flutter_sdk: 82bf1bb07f4597b11956efa65887ba09dcfa5fe8
   SuprSendSwift: 96a1378f5c93fff4de3727557a4851bc4083bea1
 
 PODFILE CHECKSUM: b8be8685232a7d493e2347bcd36f9c48ff142bf8

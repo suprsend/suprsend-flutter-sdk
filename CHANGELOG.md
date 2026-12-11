@@ -1,5 +1,24 @@
 # Changelog
 
+## 3.1.0
+
+- Added Swift Package Manager support for iOS. Flutter uses it by default from
+  3.44, and from 3.24 when SwiftPM is turned on. CocoaPods is still supported,
+  so apps on any supported Flutter version build without changes.
+- With SwiftPM, the plugin depends on `suprsend-swift-sdk` `2.1.2`+. With
+  CocoaPods it still resolves `SuprSendSwift` from CocoaPods trunk, which is now
+  read-only and stops at `2.0.0`. To get newer native fixes, pin a tag in your
+  Podfile (see [iOS installation](README.md#ios)).
+- `import SuprSendSwift` in `AppDelegate.swift` and the Notification Service
+  Extension works with both package managers.
+- If your app builds with SwiftPM and your Notification Service Extension gets
+  `pod 'SuprSendSwift'` from the Podfile, move the extension to the Swift
+  package. Otherwise linking the extension fails with `Undefined symbol:
+  SuprSend.SuprSendNotificationService`. See Step 5 of the
+  [iOS push setup](doc/IOS_PUSH_SETUP.md).
+- `changeTenant` on iOS now works with both the synchronous (2.0.0) and async
+  (2.1.0+) native `changeTenant` API.
+
 ## 3.0.0
 
 First release of v3, rewritten on top of the latest native SuprSend Android and

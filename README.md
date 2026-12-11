@@ -22,11 +22,32 @@ flutter pub get
 
 **Requirements:** iOS 15.0+, Android minSdk 19.
 
-For iOS, set the deployment target in `ios/Podfile`, then run `pod install`:
+### iOS
+
+The plugin supports both Swift Package Manager (SwiftPM) and CocoaPods. Flutter picks one for you:
+
+| Your app | iOS dependencies come from |
+| --- | --- |
+| Flutter 3.44+ (default) | SwiftPM |
+| Flutter 3.24–3.43 with `flutter config --enable-swift-package-manager` | SwiftPM |
+| Flutter below 3.44 by default, or SwiftPM turned off | CocoaPods |
+
+In both cases, set the iOS deployment target to 15.0. That's `platform :ios, '15.0'` in `ios/Podfile` for CocoaPods, or the Runner target's **Minimum Deployments** in Xcode for SwiftPM. `import SuprSendSwift` works the same in `AppDelegate.swift` and in a Notification Service Extension with either.
+
+**CocoaPods:** run `pod install` as usual. CocoaPods trunk is read-only and its newest `SuprSendSwift` is `2.0.0`. To get newer native SDK fixes, pin a release from GitHub in your `ios/Podfile`. Put the pin in the `Runner` target and in your Notification Service Extension target, if you have one:
 
 ```ruby
-platform :ios, '15.0'
+target 'Runner' do
+  use_frameworks!
+  flutter_install_all_ios_pods File.dirname(File.realpath(__FILE__))
+  pod 'SuprSendSwift', :git => 'https://github.com/suprsend/suprsend-swift-sdk.git', :tag => '2.1.2'
+end
 ```
+
+**SwiftPM:** nothing to add for the app itself. Flutter fetches `suprsend-swift-sdk` 2.1.2 or newer. If an existing app switches to SwiftPM, for example by upgrading to Flutter 3.44+:
+
+- Remove any `pod 'SuprSendSwift'` line from the `Runner` target in `ios/Podfile`.
+- If you have a Notification Service Extension that gets `pod 'SuprSendSwift'` from the Podfile, move it to the Swift package (Step 5 of the [iOS push setup](doc/IOS_PUSH_SETUP.md)). Otherwise the build fails while linking the extension, with errors like `Undefined symbol: SuprSend.SuprSendNotificationService`. The extension's code doesn't change.
 
 ## Integration Steps
 

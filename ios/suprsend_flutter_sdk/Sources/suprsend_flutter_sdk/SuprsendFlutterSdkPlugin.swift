@@ -55,8 +55,13 @@ public class SuprsendFlutterSdkPlugin: NSObject, FlutterPlugin {
 
     case "changeTenant":
       let tenantId = args["tenantId"] as? String ?? ""
-      client.changeTenant(tenantId: tenantId)
-      result(nil)
+      Task {
+        // SuprSendSwift 2.0.0 (newest on CocoaPods trunk) has a synchronous
+        // `changeTenant(tenantId:)`; 2.1.0+ (SwiftPM) is async and returns an
+        // APIResponse. Awaiting and discarding the result compiles against both.
+        _ = await client.changeTenant(tenantId: tenantId)
+        DispatchQueue.main.async { result(nil) }
+      }
 
     case "isIdentified":
       let check = args["checkUserToken"] as? Bool ?? false

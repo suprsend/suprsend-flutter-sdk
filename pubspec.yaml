@@ -1,6 +1,6 @@
 name: suprsend_flutter_sdk
 description: "SuprSend Flutter SDK — user identification, event tracking, user channels and push notifications, wrapping the native SuprSend Android and iOS SDKs."
-version: 3.0.0
+version: 3.1.0
 homepage: https://www.suprsend.com
 repository: https://github.com/suprsend/suprsend-flutter-sdk
 documentation: https://docs.suprsend.com

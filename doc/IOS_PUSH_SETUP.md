@@ -179,19 +179,65 @@ Xcode creates a folder containing `NotificationService.swift` and `Info.plist`.
 
 ![NotificationService.swift inside the new folder](https://mintcdn.com/suprsend/09Y8zJBSaqwwb23r/images/docs/507d91a-Screenshot_2022-09-27_at_8.30.25_PM.png?fit=max&auto=format&n=09Y8zJBSaqwwb23r&q=85&s=844b510f372bafdcb4ff19dc6120c314)
 
-#### Step 5: Add the SuprSend pod and run pod install
+#### Step 5: Add the SuprSend SDK to the extension
 
-In `ios/Podfile`, add a target block for the extension then run `pod install` from the `ios/` directory:
+The extension doesn't depend on the Flutter plugin, so it needs the native SDK
+directly. Use the same package manager your app uses for iOS dependencies (see
+[iOS installation](../README.md#ios)).
+
+**CocoaPods:** in `ios/Podfile`, add a target block for the extension, then
+run `pod install` from the `ios/` directory:
 
 ```ruby
 # Notification Service Extension: links SuprSendSwift for rich (image/media) notifications.
 target 'NotificationService' do
   use_frameworks!
-  pod 'SuprSendSwift', '~> 1.2'
+  # Unpinned resolves 2.0.0 from CocoaPods trunk (read-only). To use a newer
+  # release, pin a tag and use the same line in the Runner target:
+  # pod 'SuprSendSwift', :git => 'https://github.com/suprsend/suprsend-swift-sdk.git', :tag => '2.1.2'
+  pod 'SuprSendSwift'
 end
 ```
 
 ![Podfile with the NotificationService target](https://mintcdn.com/suprsend/JOwfEC79k-vs3tUR/images/docs/8397e64-Screenshot_2024-08-14_at_4.34.21_PM.png?fit=max&auto=format&n=JOwfEC79k-vs3tUR&q=85&s=3e0c42ccbf163298ffb941ca71a249f2)
+
+CocoaPods builds the pod for the extension with app-extension-only APIs, and
+the SDK uses `UIApplication.shared` (only when running in the app), so the
+build fails with `'shared' is unavailable in application extensions`. Add the
+`if` block to the existing `post_install` loop in `ios/Podfile`:
+
+```ruby
+post_install do |installer|
+  installer.pods_project.targets.each do |target|
+    flutter_additional_ios_build_settings(target)
+    if target.name.start_with?('SuprSendSwift')
+      target.build_configurations.each do |config|
+        config.build_settings['APPLICATION_EXTENSION_API_ONLY'] = 'NO'
+      end
+    end
+  end
+end
+```
+
+**Swift Package Manager:**
+
+1. In Xcode, open **File > Add Package Dependencies…** and enter
+   `https://github.com/suprsend/suprsend-swift-sdk`. Keep **Up to Next Major
+   Version**, starting from `2.1.2`.
+2. In the products dialog, add **SuprSendSwift** to your `NotificationService`
+   target and nothing to `Runner`, which gets the SDK through the plugin.
+
+If your app uses Swift Package Manager, the extension must use it too.
+Don't add `pod 'SuprSendSwift'` to the extension in `ios/Podfile`. If it is
+already there from an earlier setup:
+
+1. Delete that `pod` line, but keep the empty `target 'NotificationService'`
+   block.
+2. Run `pod install`.
+3. Add the package as described above.
+
+Otherwise the extension compiles against the Swift package but links the pod,
+and the build fails with `Undefined symbol: SuprSend.SuprSendNotificationService`.
 
 #### Step 6: Replace values with your public key
 
