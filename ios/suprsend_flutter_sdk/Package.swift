@@ -28,6 +28,10 @@ let package = Package(
                 // CocoaPods uses, so `import SuprSendSwift` works with both.
                 .product(name: "SuprSendSwift", package: "suprsend-swift-sdk")
             ],
+            resources: [
+                // The plugin's own privacy manifest; SuprSendSwift ships its own.
+                .process("PrivacyInfo.xcprivacy")
+            ],
             swiftSettings: [
                 // SwiftPM always resolves SuprSendSwift 2.1.3+, so the plugin enables the
                 // features CocoaPods' 2.0.0 lacks (preferences, changeTenant's pushTokenAction).

@@ -18,6 +18,9 @@
 - `SuprSend.track` takes an optional `TrackOptions(tenantId: ...)` that attributes
   one event to a tenant.
 - `user.addSlack`, `user.removeSlack`, `user.addMSTeams` and `user.removeMSTeams`.
+- An iOS privacy manifest (`PrivacyInfo.xcprivacy`) for the plugin, with both
+  Swift Package Manager and CocoaPods.
+- API documentation for every public class and method.
 
 ### Changed
 
@@ -27,6 +30,25 @@
 - On Android the SDK attaches this device's FCM token at `identify` by itself.
   `user.addPush` only sends a request to add the token you pass.
 - On Android, Firebase Messaging `23.0.6` or newer is used.
+- `SuprSend('')` (an empty public key) throws an `ArgumentError`. On Android it
+  used to fail later with an uncaught `PlatformException`, and on iOS it was
+  accepted. If the native SDK fails to configure, the error is reported to
+  `FlutterError.onError` instead of escaping as an unhandled async error.
+- `refreshUserToken` may return `null` when no new token can be fetched.
+  Existing callbacks that return `Future<String>` still work. Errors thrown by
+  the callback are reported to `FlutterError.onError` instead of being
+  ignored, and the SDK still treats them as "no token".
+- On iOS, the SDK stops waiting for `refreshUserToken` after 30 seconds and
+  treats a blank token as no token, like Android.
+- `reset` forgets the `refreshUserToken` callback of the previous user.
+- `user.addPush` and `user.removePush` pick the platform with
+  `defaultTargetPlatform` instead of `dart:io`, so the package no longer
+  imports `dart:io`.
+
+### Deprecated
+
+- The `SuprSendUser` constructor. Use `SuprSend.user`; the constructor will be
+  removed in 4.0.0.
 
 ### iOS package managers
 

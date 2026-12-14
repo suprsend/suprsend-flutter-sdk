@@ -32,12 +32,42 @@ void main() {
       await SuprSend.user.unset('plan');
 
       expect(calls.map((c) => [c.method, c.arguments]).toList(), [
-        ['set', {'properties': {'name': 'Jane'}}],
-        ['setOnce', {'properties': {'signup_date': '2026-10-27'}}],
-        ['increment', {'properties': {'login_count': 1}}],
-        ['append', {'properties': {'tags': 'flutter'}}],
-        ['remove', {'properties': {'tags': 'flutter'}}],
-        ['unset', {'keys': ['plan']}],
+        [
+          'set',
+          {
+            'properties': {'name': 'Jane'}
+          }
+        ],
+        [
+          'setOnce',
+          {
+            'properties': {'signup_date': '2026-10-27'}
+          }
+        ],
+        [
+          'increment',
+          {
+            'properties': {'login_count': 1}
+          }
+        ],
+        [
+          'append',
+          {
+            'properties': {'tags': 'flutter'}
+          }
+        ],
+        [
+          'remove',
+          {
+            'properties': {'tags': 'flutter'}
+          }
+        ],
+        [
+          'unset',
+          {
+            'keys': ['plan']
+          }
+        ],
       ]);
     });
 
@@ -48,9 +78,24 @@ void main() {
       await SuprSend.user.unset(['plan', 'age']);
 
       expect(calls.map((c) => [c.method, c.arguments]).toList(), [
-        ['set', {'properties': {'name': 'Jane', 'age': 30}}],
-        ['increment', {'properties': {'login_count': 1, 'credits': 2.5}}],
-        ['unset', {'keys': ['plan', 'age']}],
+        [
+          'set',
+          {
+            'properties': {'name': 'Jane', 'age': 30}
+          }
+        ],
+        [
+          'increment',
+          {
+            'properties': {'login_count': 1, 'credits': 2.5}
+          }
+        ],
+        [
+          'unset',
+          {
+            'keys': ['plan', 'age']
+          }
+        ],
       ]);
     });
 

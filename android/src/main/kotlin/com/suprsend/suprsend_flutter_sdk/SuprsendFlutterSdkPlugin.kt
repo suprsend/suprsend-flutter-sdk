@@ -76,10 +76,6 @@ class SuprsendFlutterSdkPlugin : FlutterPlugin, MethodCallHandler {
       }
       "isIdentified" -> result.success(ss.isIdentified(call.argument<Boolean>("checkUserToken") ?: false))
       "getDistinctId" -> result.success(ss.getDistinctId())
-      // iOS-only helpers: no-op on Android, where the SDK registers the device's FCM token itself.
-      "registerForPush",
-      "updatePushSubscription",
-      "removePushSubscription" -> result.success(successMap())
 
       "identify" -> respond(result) { identify(call, it) }
       "reset" -> respond(result) { ss.reset(call.argument<Boolean>("unsubscribePush") ?: true, it) }
@@ -379,8 +375,6 @@ class SuprsendFlutterSdkPlugin : FlutterPlugin, MethodCallHandler {
     "errorType" to "UNKNOWN_ERROR",
     "errorMessage" to (e.message ?: e.javaClass.simpleName),
   )
-
-  private fun successMap(): Map<String, Any?> = mapOf("status" to "success")
 
   // endregion
 }

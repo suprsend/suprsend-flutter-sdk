@@ -17,7 +17,7 @@ import 'ss_response.dart';
 /// On iOS, preferences need the app to build with Swift Package Manager. With
 /// CocoaPods every method returns an `UNSUPPORTED_ACTION` error.
 class SuprSendPreferences {
-  SuprSendPreferences(this._channel);
+  SuprSendPreferences._(this._channel);
 
   final MethodChannel _channel;
 
@@ -120,3 +120,8 @@ class SuprSendPreferences {
         'args': args?.toMap(),
       }));
 }
+
+/// Package-internal (not exported): `SuprSend.user.preferences` is the only
+/// instance.
+SuprSendPreferences createPreferences(MethodChannel channel) =>
+    SuprSendPreferences._(channel);

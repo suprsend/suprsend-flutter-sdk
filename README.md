@@ -71,7 +71,7 @@ void main() {
 
 | Parameter    | Description                                                                                      |
 | ------------ | ------------------------------------------------------------------------------------------------ |
-| `publicKey*` | **Required.** Your workspace public key from the SuprSend dashboard (**ApiKeys → Public Keys**). |
+| `publicKey*` | **Required.** Your workspace public key from the SuprSend dashboard (**ApiKeys → Public Keys**). An empty key throws an `ArgumentError`. |
 | `host`       | Optional. Custom SuprSend API host; only needed for self-hosted or region-specific setups.       |
 
 ### Step 2: Authenticate User
@@ -94,7 +94,7 @@ await SuprSend.identify(
 | distinctId\*     | Unique identifier to identify a user across platform.                                                                                                                                                                                     |
 | userToken        | Mandatory when enhanced security mode is on. This is ES256 JWT token generated in your server-side. Refer [docs](https://docs.suprsend.com/docs/client-authentication#enhanced-security-mode-with-signed-user-token) to create userToken. |
 | tenantId         | Needed only when your workspace has multiple tenants/brands. Scopes the identified users activity to that tenant. Its value must match `scope.tenant_id` in the `userToken` payload, else it raises a scoping error.                      |
-| refreshUserToken | This function is called by SDK internally to get new userToken when existing user token is expired. The returned string is used as the new userToken.                                                                                     |
+| refreshUserToken | This function is called by SDK internally to get new userToken when existing user token is expired. The returned string is used as the new userToken. Return `null` if a new token can't be fetched. Errors it throws are reported to `FlutterError.onError`. |
 
 ### Step 3: Reset User
 

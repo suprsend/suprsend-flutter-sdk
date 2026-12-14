@@ -6,7 +6,10 @@
 
 /// Opt-in state of a category, or of a channel inside a category.
 enum PreferenceOptions {
+  /// The user receives these notifications.
   optIn('opt_in'),
+
+  /// The user doesn't receive these notifications.
   optOut('opt_out');
 
   const PreferenceOptions(this.wireValue);
@@ -31,74 +34,129 @@ enum ChannelLevelPreferenceOptions {
 
   const ChannelLevelPreferenceOptions(this.wireValue);
 
+  /// The value sent to SuprSend.
   final String wireValue;
 }
 
+/// How often a digest is sent.
 enum DigestFrequency {
+  /// As soon as each notification arrives; no digest.
   instantly('instantly'),
+
+  /// Every [CategoryDigestSchedule.interval] minutes.
   minutely('minutely'),
+
+  /// Every [CategoryDigestSchedule.interval] hours.
   hourly('hourly'),
+
+  /// Every [CategoryDigestSchedule.interval] days.
   daily('daily'),
+
+  /// Every [CategoryDigestSchedule.interval] weeks.
   weekly('weekly'),
+
+  /// Every [CategoryDigestSchedule.interval] months.
   monthly('monthly'),
+
+  /// On weekdays, Monday to Friday.
   weeklyMondayToFriday('weekly_mo2fr');
 
   const DigestFrequency(this.wireValue);
 
+  /// The value sent to and received from SuprSend.
   final String wireValue;
 
+  /// The frequency for [value], or `null` when it's unknown.
   static DigestFrequency? fromWire(Object? value) =>
       _fromWire(values, (e) => e.wireValue, value);
 }
 
+/// A day of the week.
 enum WeekDay {
+  /// Sunday.
   sunday('su'),
+
+  /// Monday.
   monday('mo'),
+
+  /// Tuesday.
   tuesday('tu'),
+
+  /// Wednesday.
   wednesday('we'),
+
+  /// Thursday.
   thursday('th'),
+
+  /// Friday.
   friday('fr'),
+
+  /// Saturday.
   saturday('sa');
 
   const WeekDay(this.wireValue);
 
+  /// The value sent to and received from SuprSend.
   final String wireValue;
 
+  /// The day for [value], or `null` when it's unknown.
   static WeekDay? fromWire(Object? value) =>
       _fromWire(values, (e) => e.wireValue, value);
 }
 
 /// Whether the user may change a digest schedule field or a category property.
 enum EditPolicy {
+  /// The user can't change it.
   locked('locked'),
+
+  /// The user can change it.
   editable('editable');
 
   const EditPolicy(this.wireValue);
 
+  /// The value received from SuprSend.
   final String wireValue;
 
+  /// The policy for [value], or `null` when it's unknown.
   static EditPolicy? fromWire(Object? value) =>
       _fromWire(values, (e) => e.wireValue, value);
 }
 
+/// The kind of value a [CategoryProperty] holds.
 enum PropertyValueType {
+  /// A number.
   integer('integer'),
+
+  /// Free text.
   string('string'),
+
+  /// One value from [CategoryProperty.choices].
   stringChoice('string_choice'),
+
+  /// Several values from [CategoryProperty.choices].
   listChoice('list_choice'),
+
+  /// One value from a dynamic list of choices; see
+  /// [CategoryProperty.dynamicChoicesKey].
   stringDynamic('string_dynamic'),
+
+  /// Several values from a dynamic list of choices; see
+  /// [CategoryProperty.dynamicChoicesKey].
   listDynamic('list_dynamic');
 
   const PropertyValueType(this.wireValue);
 
+  /// The value received from SuprSend.
   final String wireValue;
 
+  /// The type for [value], or `null` when it's unknown.
   static PropertyValueType? fromWire(Object? value) =>
       _fromWire(values, (e) => e.wireValue, value);
 }
 
 /// All of the user's preferences, as returned by `getPreferences`.
 class PreferenceData {
+  /// Creates preference data.
   const PreferenceData({this.sections, this.channelPreferences});
 
   /// Sections of categories.
@@ -107,6 +165,7 @@ class PreferenceData {
   /// Overall channel preferences.
   final List<ChannelPreference>? channelPreferences;
 
+  /// Parses the snake_case JSON of SuprSend's preference API.
   factory PreferenceData.fromJson(Map<String, dynamic> json) => PreferenceData(
         sections: _list(json['sections'], PreferenceSection.fromJson),
         channelPreferences:
@@ -127,14 +186,19 @@ class PreferenceData {
 
 /// A group of categories.
 class PreferenceSection {
+  /// Creates a section.
   const PreferenceSection({this.name, this.description, this.subcategories});
 
+  /// Display name.
   final String? name;
+
+  /// Display description.
   final String? description;
 
   /// Categories in this section.
   final List<PreferenceCategory>? subcategories;
 
+  /// Parses the snake_case JSON of SuprSend's preference API.
   factory PreferenceSection.fromJson(Map<String, dynamic> json) =>
       PreferenceSection(
         name: json['name'] as String?,
@@ -146,6 +210,7 @@ class PreferenceSection {
 
 /// A notification category and the user's preference for it.
 class PreferenceCategory {
+  /// Creates a category.
   const PreferenceCategory({
     required this.name,
     required this.category,
@@ -163,6 +228,7 @@ class PreferenceCategory {
   /// Category slug; pass it to the update methods.
   final String category;
 
+  /// Display description.
   final String? description;
 
   /// The user's preference for this category.
@@ -187,6 +253,7 @@ class PreferenceCategory {
   /// there are none.
   final List<CategoryProperty>? properties;
 
+  /// Parses the snake_case JSON of SuprSend's preference API.
   factory PreferenceCategory.fromJson(Map<String, dynamic> json) {
     // Android sends `digest_schedule_options` (a list); iOS sends the active
     // `digest_schedule` and a single `properties` object.
@@ -208,6 +275,7 @@ class PreferenceCategory {
 
 /// The user's preference for one channel inside a category.
 class CategoryChannel {
+  /// Creates a channel preference.
   const CategoryChannel({
     required this.channel,
     required this.preference,
@@ -216,9 +284,14 @@ class CategoryChannel {
 
   /// Channel name, e.g. `email`.
   final String channel;
+
+  /// The user's preference for this channel in the category.
   final PreferenceOptions preference;
+
+  /// Whether the user can change it.
   final bool isEditable;
 
+  /// Parses the snake_case JSON of SuprSend's preference API.
   factory CategoryChannel.fromJson(Map<String, dynamic> json) =>
       CategoryChannel(
         channel: json['channel'] as String? ?? '',
@@ -229,13 +302,16 @@ class CategoryChannel {
 
 /// Overall preference for a channel across all categories.
 class ChannelPreference {
+  /// Creates an overall channel preference.
   const ChannelPreference({required this.channel, required this.isRestricted});
 
+  /// Channel name, e.g. `email`.
   final String channel;
 
   /// `true` when only required notifications are allowed on this channel.
   final bool isRestricted;
 
+  /// Parses the snake_case JSON of SuprSend's preference API.
   factory ChannelPreference.fromJson(Map<String, dynamic> json) =>
       ChannelPreference(
         channel: json['channel'] as String? ?? '',
@@ -245,12 +321,19 @@ class ChannelPreference {
 
 /// Pagination details of a page of categories.
 class CategoriesMeta {
+  /// Creates pagination details.
   const CategoriesMeta({this.count, this.limit, this.offset});
 
+  /// Total number of categories.
   final int? count;
+
+  /// Page size.
   final int? limit;
+
+  /// Index of the page's first category.
   final int? offset;
 
+  /// Parses the snake_case JSON of SuprSend's preference API.
   factory CategoriesMeta.fromJson(Map<String, dynamic> json) => CategoriesMeta(
         count: (json['count'] as num?)?.toInt(),
         limit: (json['limit'] as num?)?.toInt(),
@@ -260,11 +343,16 @@ class CategoriesMeta {
 
 /// A page of categories, as returned by `getCategories`.
 class CategoriesData {
+  /// Creates a page of categories.
   const CategoriesData({this.meta, required this.results});
 
+  /// Pagination details.
   final CategoriesMeta? meta;
+
+  /// The categories on this page.
   final List<PreferenceCategory> results;
 
+  /// Parses the snake_case JSON of SuprSend's preference API.
   factory CategoriesData.fromJson(Map<String, dynamic> json) => CategoriesData(
         meta: json['meta'] is Map
             ? CategoriesMeta.fromJson(_map(json['meta']))
@@ -276,6 +364,7 @@ class CategoriesData {
 
 /// A day of the month for a monthly digest.
 class MonthDay {
+  /// Creates a day of the month.
   const MonthDay({required this.pos, this.day});
 
   /// 1-based position in the month; negative counts from the end.
@@ -284,11 +373,13 @@ class MonthDay {
   /// Weekdays the position applies to.
   final List<WeekDay>? day;
 
+  /// Parses the snake_case JSON of SuprSend's preference API.
   factory MonthDay.fromJson(Map<String, dynamic> json) => MonthDay(
         pos: (json['pos'] as num).toInt(),
         day: _weekDays(json['day']),
       );
 
+  /// The map sent to the native SDK.
   Map<String, dynamic> toMap() => {
         'pos': pos,
         if (day != null) 'day': day!.map((d) => d.wireValue).toList(),
@@ -298,10 +389,16 @@ class MonthDay {
 /// One field of a digest schedule: its default, the user's value (`null` when
 /// not set) and whether it can be changed.
 class DigestScheduleField<T> {
+  /// Creates a digest schedule field.
   const DigestScheduleField({this.editPolicy, this.defaultValue, this.value});
 
+  /// Whether the user can change this field.
   final EditPolicy? editPolicy;
+
+  /// The value used when the user hasn't set one.
   final T? defaultValue;
+
+  /// The user's value; `null` when not set.
   final T? value;
 
   static DigestScheduleField<T>? _fromJson<T>(
@@ -320,6 +417,7 @@ class DigestScheduleField<T> {
 /// One digest schedule of a category. Pass its [id] to
 /// `updateDigestScheduleInCategory` to choose it.
 class CategoryDigestSchedule {
+  /// Creates a digest schedule.
   const CategoryDigestSchedule({
     required this.id,
     required this.label,
@@ -333,20 +431,38 @@ class CategoryDigestSchedule {
     required this.isUserSelected,
   });
 
+  /// Schedule id.
   final String id;
+
+  /// Display label.
   final String label;
+
+  /// How often the digest is sent; `null` when the value is unknown.
   final DigestFrequency? frequency;
 
   /// Repeat interval in [frequency] units; `null` for
   /// [DigestFrequency.instantly].
   final int? interval;
+
+  /// Days of the week the digest is sent on.
   final DigestScheduleField<List<WeekDay>>? weekdays;
+
+  /// Days of the month the digest is sent on.
   final DigestScheduleField<List<MonthDay>>? monthdays;
+
+  /// Time of day the digest is sent, e.g. `09:00`.
   final DigestScheduleField<String>? time;
+
+  /// Start of the schedule, as the server sends it.
   final DigestScheduleField<String>? dtstart;
+
+  /// Whether this is the category's default schedule.
   final bool isDefault;
+
+  /// Whether the user chose this schedule.
   final bool isUserSelected;
 
+  /// Parses the snake_case JSON of SuprSend's preference API.
   factory CategoryDigestSchedule.fromJson(Map<String, dynamic> json) =>
       CategoryDigestSchedule(
         id: json['id'] as String,
@@ -367,13 +483,16 @@ class CategoryDigestSchedule {
 
 /// A choice of a choice-type [CategoryProperty].
 class ChoiceItem {
+  /// Creates a choice.
   const ChoiceItem({required this.label, required this.value});
 
+  /// Display label.
   final String label;
 
   /// A `String`, `num` or `List<String>`.
   final Object? value;
 
+  /// Parses the snake_case JSON of SuprSend's preference API.
   factory ChoiceItem.fromJson(Map<String, dynamic> json) => ChoiceItem(
         label: json['label'] as String? ?? '',
         value: _propertyValue(json['value']),
@@ -383,6 +502,7 @@ class ChoiceItem {
 /// One custom property of a category. Property values are a `String`, a `num`
 /// or a `List<String>`.
 class CategoryProperty {
+  /// Creates a category property.
   const CategoryProperty({
     required this.key,
     this.value,
@@ -396,20 +516,39 @@ class CategoryProperty {
     this.choices,
   });
 
-  /// Pass it to `updatePropertiesInCategory`.
+  /// Property key; pass it to `updatePropertiesInCategory`.
   final String key;
 
   /// The user's value.
   final Object? value;
+
+  /// Display label.
   final String label;
+
+  /// Whether the user can change this property.
   final EditPolicy? editPolicy;
+
+  /// Whether the property is optional.
   final bool isOptional;
+
+  /// Whether the user has overridden [defaultValue].
   final bool isOverridden;
+
+  /// The kind of value this property holds; `null` when it's unknown.
   final PropertyValueType? valueType;
+
+  /// Key of the dynamic list of choices, for
+  /// [PropertyValueType.stringDynamic] and [PropertyValueType.listDynamic].
   final String? dynamicChoicesKey;
+
+  /// The value used when the user hasn't set one.
   final Object? defaultValue;
+
+  /// The allowed values, for [PropertyValueType.stringChoice] and
+  /// [PropertyValueType.listChoice].
   final List<ChoiceItem>? choices;
 
+  /// Parses the snake_case JSON of SuprSend's preference API.
   factory CategoryProperty.fromJson(Map<String, dynamic> json) =>
       CategoryProperty(
         key: json['key'] as String,
@@ -427,6 +566,8 @@ class CategoryProperty {
 
 /// Optional arguments for getting and updating preferences.
 class PreferenceArgs {
+  /// Creates preference arguments. [tags] must be a `String` or a
+  /// `Map<String, dynamic>`.
   const PreferenceArgs({
     this.tenantId,
     this.showOptOutChannels,
@@ -448,6 +589,7 @@ class PreferenceArgs {
   /// Locale for category and section text.
   final String? locale;
 
+  /// The map sent to the native SDK.
   Map<String, dynamic> toMap() => {
         'tenantId': tenantId,
         'showOptOutChannels': showOptOutChannels,
@@ -458,6 +600,7 @@ class PreferenceArgs {
 
 /// Optional arguments for `getCategories`.
 class CategoryArgs extends PreferenceArgs {
+  /// Creates category page arguments.
   const CategoryArgs({
     super.tenantId,
     super.showOptOutChannels,
@@ -467,7 +610,10 @@ class CategoryArgs extends PreferenceArgs {
     this.offset,
   });
 
+  /// Page size.
   final int? limit;
+
+  /// Index of the first category to return.
   final int? offset;
 
   @override
@@ -480,6 +626,7 @@ class CategoryArgs extends PreferenceArgs {
 
 /// Digest schedule fields to update; `null` fields are left unchanged.
 class UpdateCategoryDigestSchedulePayload {
+  /// Creates a digest schedule update.
   const UpdateCategoryDigestSchedulePayload({
     required this.id,
     this.time,
@@ -490,11 +637,20 @@ class UpdateCategoryDigestSchedulePayload {
 
   /// [CategoryDigestSchedule.id] of the schedule to choose.
   final String id;
+
+  /// New [CategoryDigestSchedule.time], e.g. `09:00`.
   final String? time;
+
+  /// New [CategoryDigestSchedule.dtstart].
   final String? dtstart;
+
+  /// New [CategoryDigestSchedule.weekdays].
   final List<WeekDay>? weekdays;
+
+  /// New [CategoryDigestSchedule.monthdays].
   final List<MonthDay>? monthdays;
 
+  /// The map sent to the native SDK.
   Map<String, dynamic> toMap() => {
         'id': id,
         'time': time,
@@ -506,7 +662,8 @@ class UpdateCategoryDigestSchedulePayload {
 
 /// A category property value to update, keyed by [CategoryProperty.key].
 class UpdateCategoryPropertyPayload {
-  /// [value] must be a `String`, a `num` or a `List<String>`.
+  /// Creates a property update. [value] must be a `String`, a `num` or a
+  /// `List<String>`; anything else throws an [ArgumentError].
   UpdateCategoryPropertyPayload({required this.key, required this.value}) {
     final v = value;
     if (v is! String &&
@@ -517,9 +674,13 @@ class UpdateCategoryPropertyPayload {
     }
   }
 
+  /// [CategoryProperty.key] of the property to update.
   final String key;
+
+  /// The new value.
   final Object value;
 
+  /// The map sent to the native SDK.
   Map<String, dynamic> toMap() => {'key': key, 'value': value};
 }
 
@@ -533,11 +694,14 @@ T? _fromWire<T>(List<T> values, String Function(T) wire, Object? value) {
 }
 
 Map<String, dynamic> _map(Object? value) =>
-    (value as Map).map((k, v) => MapEntry(k.toString(), v));
+    (value as Map<dynamic, dynamic>).map((k, v) => MapEntry(k.toString(), v));
 
 List<T>? _list<T>(Object? value, T Function(Map<String, dynamic>) parse) {
   if (value is! List) return null;
-  return value.whereType<Map>().map((e) => parse(_map(e))).toList();
+  return value
+      .whereType<Map<dynamic, dynamic>>()
+      .map((e) => parse(_map(e)))
+      .toList();
 }
 
 // Accepts a list or a single object, and skips entries that can't be parsed.
@@ -546,7 +710,7 @@ List<T>? _lenientList<T>(
   final items = value is Map ? [value] : value;
   if (items is! List) return null;
   final out = <T>[];
-  for (final item in items.whereType<Map>()) {
+  for (final item in items.whereType<Map<dynamic, dynamic>>()) {
     try {
       out.add(parse(_map(item)));
     } catch (_) {

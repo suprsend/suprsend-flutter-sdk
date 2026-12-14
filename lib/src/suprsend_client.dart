@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import 'emitter.dart';
@@ -8,17 +10,28 @@ import 'ss_response.dart';
 import 'suprsend_user.dart';
 import 'version.dart';
 
-typedef SSRefreshUserTokenCallback = Future<String> Function(
+/// Returns a new user token when the one passed to [SuprSend.identify] has
+/// expired.
+///
+/// Receives the expired token and its decoded JWT payload (empty when the
+/// token isn't a JWT). Return `null` when no new token can be fetched.
+typedef SSRefreshUserTokenCallback = Future<String?> Function(
   String oldUserToken,
   Map<String, dynamic> tokenPayload,
 );
 
+/// Entry point of the SuprSend SDK.
+///
+/// Configure it once in `main` with `SuprSend('YOUR_PUBLIC_KEY')`, then call
+/// [identify] after login and on every app launch. Everything else is static:
+/// [track], [changeTenant], [reset], [user] and [emitter].
 class SuprSend {
   SuprSend._();
 
   static const MethodChannel _channel = MethodChannel('suprsend_flutter_sdk');
 
-  static final SuprSendUser user = SuprSendUser(_channel);
+  /// The identified user: properties, channels, push tokens and preferences.
+  static final SuprSendUser user = createUser(_channel);
 
   /// Preference events (`preferencesUpdated`, `preferencesError`).
   static final SSEmitter emitter = createEmitter(_ensureHandlerRegistered);
@@ -26,26 +39,48 @@ class SuprSend {
   static SSRefreshUserTokenCallback? _refreshUserToken;
   static bool _handlerRegistered = false;
 
+  /// Configures the SDK with your workspace [publicKey]. Call it once in
+  /// `main`, before any other method.
+  ///
+  /// [host] is only needed for a self-hosted or region-specific SuprSend API.
+  /// [appName] and [appVersion] identify your app in requests.
+  ///
+  /// Throws an [ArgumentError] when [publicKey] is empty. If the native SDK
+  /// fails to configure, the error is reported to [FlutterError.onError].
   factory SuprSend(
     String publicKey, {
     String? host,
     String? appName,
     String? appVersion,
   }) {
+    if (publicKey.trim().isEmpty) {
+      throw ArgumentError.value(publicKey, 'publicKey', 'must not be empty');
+    }
     _ensureHandlerRegistered();
-    _channel.invokeMethod<void>('configure', {
+    unawaited(_channel.invokeMethod<void>('configure', {
       'publicKey': publicKey,
       'host': host,
       'appName': appName,
       'appVersion': appVersion,
       'sdkName': kSuprSendSdkName,
       'sdkVersion': kSuprSendSdkVersion,
-    });
+    }).catchError((Object error, StackTrace stack) =>
+        _reportError(error, stack, 'while configuring SuprSend')));
     return _instance;
   }
 
   static final SuprSend _instance = SuprSend._();
 
+  /// Identifies the user with [distinctId]. Later calls act on this user.
+  ///
+  /// Call it after login and on every app launch: the SDK doesn't restore the
+  /// user between launches.
+  ///
+  /// - [userToken]: the signed JWT from your server, needed when enhanced
+  ///   security mode is on.
+  /// - [tenantId]: the active tenant, for workspaces with several tenants. It
+  ///   must match `scope.tenant_id` in [userToken].
+  /// - [refreshUserToken]: called when [userToken] expires, to get a new one.
   static Future<SSResponse> identify(
     String distinctId, {
     String? userToken,
@@ -77,17 +112,29 @@ class SuprSend {
       case 'refreshUserToken':
         final callback = _refreshUserToken;
         if (callback == null) return null;
-        final args = (call.arguments as Map?) ?? const {};
+        final args = call.arguments is Map
+            ? call.arguments as Map<dynamic, dynamic>
+            : const <dynamic, dynamic>{};
         final oldUserToken = (args['oldUserToken'] as String?) ?? '';
         try {
           return await callback(oldUserToken, _decodeJwtPayload(oldUserToken));
-        } catch (_) {
-          // Swallow errors so the native side falls back to retry/expire.
+        } catch (error, stack) {
+          // Reply null so the native side falls back to retry/expire.
+          _reportError(error, stack, 'in the refreshUserToken callback');
           return null;
         }
       default:
         return null;
     }
+  }
+
+  static void _reportError(Object error, StackTrace stack, String context) {
+    FlutterError.reportError(FlutterErrorDetails(
+      exception: error,
+      stack: stack,
+      library: 'suprsend_flutter_sdk',
+      context: ErrorDescription(context),
+    ));
   }
 
   static Map<String, dynamic> _decodeJwtPayload(String token) {
@@ -103,6 +150,8 @@ class SuprSend {
     }
   }
 
+  /// Whether a user is identified. With [checkUserToken], also requires that
+  /// the user was identified with a user token.
   static Future<bool> isIdentified({bool checkUserToken = false}) async {
     final result = await _channel.invokeMethod<bool>('isIdentified', {
       'checkUserToken': checkUserToken,
@@ -110,8 +159,8 @@ class SuprSend {
     return result ?? false;
   }
 
-  /// Tracks an event. [TrackOptions.tenantId] attributes this one event to a
-  /// tenant without changing the active tenant.
+  /// Tracks [event] with optional [properties]. [TrackOptions.tenantId]
+  /// attributes this one event to a tenant without changing the active tenant.
   static Future<SSResponse> track(
     String event, [
     Map<String, dynamic>? properties,
@@ -125,7 +174,12 @@ class SuprSend {
     return SSResponse.fromMap(result as Map<dynamic, dynamic>?);
   }
 
+  /// Logs the user out: clears the user, user token, tenant and loaded
+  /// preferences. With [unsubscribePush] (the default), this device's push
+  /// token is removed from the user first. Wait for it to finish before
+  /// identifying the next user.
   static Future<SSResponse> reset({bool unsubscribePush = true}) async {
+    _refreshUserToken = null;
     final result = await _channel.invokeMethod<dynamic>('reset', {
       'unsubscribePush': unsubscribePush,
     });
@@ -153,10 +207,12 @@ class SuprSend {
     return SSResponse.fromMap(result as Map<dynamic, dynamic>?);
   }
 
+  /// Turns on verbose logs from the native SDK. Use it only while debugging.
   static Future<void> enableLogging() {
     return _channel.invokeMethod<void>('enableLogging');
   }
 
+  /// The identified user's distinct id, or `null` when no user is identified.
   static Future<String?> getDistinctId() {
     return _channel.invokeMethod<String?>('getDistinctId');
   }

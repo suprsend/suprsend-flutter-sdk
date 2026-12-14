@@ -1,5 +1,6 @@
 /// Optional arguments for `SuprSend.track`.
 class TrackOptions {
+  /// Creates track options.
   const TrackOptions({this.tenantId});
 
   /// Attributes this one event to a tenant; the active tenant doesn't change.

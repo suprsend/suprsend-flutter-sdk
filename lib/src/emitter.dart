@@ -40,12 +40,14 @@ class SSEmitter {
   }
 }
 
-// Package-internal (not exported): creates the emitter and feeds it native events.
-
+/// Package-internal (not exported): creates the emitter. [onListen] runs each
+/// time a stream is requested, so native events reach Dart.
 SSEmitter createEmitter(void Function() onListen) => SSEmitter._(onListen);
 
+/// Package-internal (not exported): feeds a native `preferencesEvent` call to
+/// [emitter].
 void dispatchPreferenceEvent(SSEmitter emitter, Object? arguments) {
-  final args = arguments is Map ? arguments : const {};
+  final args = arguments is Map ? arguments : const <dynamic, dynamic>{};
   final event = switch (args['event']) {
     'preferencesUpdated' => SSEmitterEvent.preferencesUpdated,
     'preferencesError' => SSEmitterEvent.preferencesError,

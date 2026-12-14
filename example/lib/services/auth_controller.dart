@@ -116,11 +116,11 @@ class AuthController extends ChangeNotifier {
       distinctId,
       userToken: userToken,
       tenantId: tenantId,
+      // fetchUserToken returns null when it can't get a token, which tells the
+      // SDK that no new token is available.
       refreshUserToken: _tokenService.isConfigured
-          ? (oldUserToken, tokenPayload) async =>
-              await _tokenService.fetchUserToken(distinctId,
-                  tenantId: tenantId) ??
-              oldUserToken
+          ? (oldUserToken, tokenPayload) =>
+              _tokenService.fetchUserToken(distinctId, tenantId: tenantId)
           : null,
     );
   }
