@@ -11,6 +11,9 @@ public class SuprsendFlutterSdkPlugin: NSObject, FlutterPlugin {
   // Kept so the native SDK can call back into Dart (e.g. refreshUserToken, preference events).
   private var channel: FlutterMethodChannel?
 
+  // Max time to wait for the Dart refreshUserToken callback to return a token (same as Android).
+  private static let refreshTokenTimeout: TimeInterval = 30
+
   #if SUPRSEND_SPM
   private var emitterListeners: [Emitter.Listener] = []
   #endif
@@ -189,26 +192,6 @@ public class SuprsendFlutterSdkPlugin: NSObject, FlutterPlugin {
       let token = args["token"] as? String ?? ""
       Task { self.reply(result, await user.removeiOSPush(token)) }
 
-    case "registerForPush":
-      Task {
-        do {
-          let r = try await client.push.registerPush()
-          self.reply(result, r)
-        } catch {
-          self.replyError(result, error)
-        }
-      }
-    case "updatePushSubscription":
-      Task {
-        await client.push.updatePushSubscription()
-        self.replySuccess(result)
-      }
-    case "removePushSubscription":
-      Task {
-        await client.push.removePushSubscription()
-        self.replySuccess(result)
-      }
-
     case "getPreferences",
          "getCategories",
          "getCategory",
@@ -230,18 +213,21 @@ public class SuprsendFlutterSdkPlugin: NSObject, FlutterPlugin {
   }
 
   // Bridges the native refreshUserToken callback to Dart; lets Dart derive the JWT payload so both platforms match.
+  // Returns nil when Dart fails, returns a blank token or doesn't answer within refreshTokenTimeout, so requests
+  // waiting on the token go out with the current one instead of hanging (as on Android).
   private func requestRefreshedToken(_ oldUserToken: String) async -> String? {
     await withCheckedContinuation { continuation in
+      let reply = OneShotReply(continuation)
       DispatchQueue.main.async {
-        guard let channel = self.channel else {
-          continuation.resume(returning: nil)
-          return
-        }
+        guard let channel = self.channel else { return reply.finish(nil) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.refreshTokenTimeout) { reply.finish(nil) }
         channel.invokeMethod(
           "refreshUserToken",
           arguments: ["oldUserToken": oldUserToken]
         ) { result in
-          continuation.resume(returning: result as? String)
+          let token = result as? String
+          let isBlank = token?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true
+          reply.finish(isBlank ? nil : token)
         }
       }
     }
@@ -312,12 +298,6 @@ public class SuprsendFlutterSdkPlugin: NSObject, FlutterPlugin {
 
   private func replySuccess(_ result: @escaping FlutterResult) {
     DispatchQueue.main.async { result(["status": "success"]) }
-  }
-
-  private func replyError(_ result: @escaping FlutterResult, _ error: Error) {
-    DispatchQueue.main.async {
-      result(["status": "error", "errorMessage": error.localizedDescription])
-    }
   }
 }
 
@@ -491,6 +471,24 @@ extension SuprsendFlutterSdkPlugin {
   }
 }
 #endif
+
+// Resumes a continuation once, with whichever of the Dart reply or the timeout comes first.
+private final class OneShotReply: @unchecked Sendable {
+  private let lock = NSLock()
+  private var continuation: CheckedContinuation<String?, Never>?
+
+  init(_ continuation: CheckedContinuation<String?, Never>) {
+    self.continuation = continuation
+  }
+
+  func finish(_ token: String?) {
+    lock.lock()
+    let pending = continuation
+    continuation = nil
+    lock.unlock()
+    pending?.resume(returning: token)
+  }
+}
 
 private struct AnyEncodableValue: Encodable {
   let value: Any

@@ -18,6 +18,9 @@ tracking, user channels and push notifications.
   s.author           = { 'SuprSend' => 'tech@suprsend.com' }
   s.source           = { :path => '.' }
   s.source_files = 'suprsend_flutter_sdk/Sources/suprsend_flutter_sdk/**/*.swift'
+  s.resource_bundles = {
+    'suprsend_flutter_sdk_privacy' => ['suprsend_flutter_sdk/Sources/suprsend_flutter_sdk/PrivacyInfo.xcprivacy']
+  }
   s.dependency 'Flutter'
   # CocoaPods trunk is read-only since 2 Dec 2026 and its newest SuprSendSwift is
   # 2.0.0, while SwiftPM (Package.swift) resolves the latest 2.x. The plugin's
