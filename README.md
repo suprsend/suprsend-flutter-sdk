@@ -1,6 +1,6 @@
 # SuprSend Flutter SDK
 
-This SDK is used to integrate SuprSend features like Mobile Push, Preferences and InApp feed in to your Flutter application.
+This SDK is used to integrate SuprSend features like Mobile Push and Preferences in to your Flutter application.
 
 > 📘 This is v3 of suprsend_flutter_sdk
 >
@@ -13,7 +13,7 @@ Add the SDK to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  suprsend_flutter_sdk: ^3.0.0
+  suprsend_flutter_sdk: ^3.1.0
 ```
 
 ```sh
@@ -32,6 +32,8 @@ The plugin supports both Swift Package Manager (SwiftPM) and CocoaPods. Flutter 
 | Flutter 3.24–3.43 with `flutter config --enable-swift-package-manager` | SwiftPM |
 | Flutter below 3.44 by default, or SwiftPM turned off | CocoaPods |
 
+[Preferences](doc/PREFERENCES.md), `changeTenant`'s `pushTokenAction` and clearing the tenant with `changeTenant(null)` need SwiftPM on iOS. With CocoaPods they return an `UNSUPPORTED_ACTION` error.
+
 In both cases, set the iOS deployment target to 15.0. That's `platform :ios, '15.0'` in `ios/Podfile` for CocoaPods, or the Runner target's **Minimum Deployments** in Xcode for SwiftPM. `import SuprSendSwift` works the same in `AppDelegate.swift` and in a Notification Service Extension with either.
 
 **CocoaPods:** run `pod install` as usual. CocoaPods trunk is read-only and its newest `SuprSendSwift` is `2.0.0`. To get newer native SDK fixes, pin a release from GitHub in your `ios/Podfile`. Put the pin in the `Runner` target and in your Notification Service Extension target, if you have one:
@@ -40,11 +42,11 @@ In both cases, set the iOS deployment target to 15.0. That's `platform :ios, '15
 target 'Runner' do
   use_frameworks!
   flutter_install_all_ios_pods File.dirname(File.realpath(__FILE__))
-  pod 'SuprSendSwift', :git => 'https://github.com/suprsend/suprsend-swift-sdk.git', :tag => '2.1.2'
+  pod 'SuprSendSwift', :git => 'https://github.com/suprsend/suprsend-swift-sdk.git', :tag => 'v2.1.2'
 end
 ```
 
-**SwiftPM:** nothing to add for the app itself. Flutter fetches `suprsend-swift-sdk` 2.1.2 or newer. If an existing app switches to SwiftPM, for example by upgrading to Flutter 3.44+:
+**SwiftPM:** nothing to add for the app itself. Flutter fetches `suprsend-swift-sdk` 2.1.3 or newer. If an existing app switches to SwiftPM, for example by upgrading to Flutter 3.44+:
 
 - Remove any `pod 'SuprSendSwift'` line from the `Runner` target in `ios/Podfile`.
 - If you have a Notification Service Extension that gets `pod 'SuprSendSwift'` from the Podfile, move it to the Swift package (Step 5 of the [iOS push setup](doc/IOS_PUSH_SETUP.md)). Otherwise the build fails while linking the extension, with errors like `Undefined symbol: SuprSend.SuprSendNotificationService`. The extension's code doesn't change.
@@ -74,7 +76,7 @@ void main() {
 
 ### Step 2: Authenticate User
 
-Authenticate user so that all the actions performed after authenticating will be w.r.t that user. This is mandatory step and need to be called before using any other method. This is usually performed after successful login and on reload of page to re-authenticate user (can be changed based on your requirement).
+Authenticate user so that all the actions performed after authenticating will be w.r.t that user. This is mandatory step and need to be called before using any other method. Call it after login and again on every app launch: the SDK doesn't restore the user between launches.
 
 ```dart
 await SuprSend.identify(
@@ -107,8 +109,40 @@ await SuprSend.reset();
 Use the below method to switch the active tenant of identified user.
 
 ```dart
-await SuprSend.changeTenant('tenant-id');
+final response = await SuprSend.changeTenant(
+  'tenant-id',
+  pushTokenAction: PushTokenAction.copy, // optional, defaults to PushTokenAction.none
+);
 ```
+
+| Parameter         | Description                                                                                                                                                                                      |
+| :---------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| tenantId\*        | Tenant to switch to. Later events and preference calls use it. Pass `null` or `''` to clear the active tenant, so later calls use the default tenant. On iOS, clearing needs SwiftPM (SuprSendSwift 2.1.3+); with CocoaPods it returns an `UNSUPPORTED_ACTION` error. |
+| pushTokenAction   | What happens to this device's push token. `none` leaves it on the current tenant, `copy` also attaches it to the new tenant, `move` moves it there. If attaching fails, the previous tenant is restored and the error is returned. On iOS, `copy` and `move` need SwiftPM. |
+
+## Track events
+
+```dart
+await SuprSend.track('product_viewed', {'product_id': 'p-42'});
+
+// Attribute one event to a tenant without changing the active tenant.
+await SuprSend.track('invoice_paid', {'amount': 120}, const TrackOptions(tenantId: 'acme'));
+```
+
+## Preferences
+
+Let users choose which notifications they receive, per category and per channel:
+
+```dart
+final response = await SuprSend.user.preferences.getPreferences();
+await SuprSend.user.preferences.updateCategoryPreference('newsletter', PreferenceOptions.optOut);
+
+SuprSend.emitter.on(SSEmitterEvent.preferencesUpdated, (response) {
+  // response.body is the full, current preference data.
+});
+```
+
+See [Preferences](doc/PREFERENCES.md) for the full API. On iOS, preferences need SwiftPM.
 
 ## Push Notifications
 

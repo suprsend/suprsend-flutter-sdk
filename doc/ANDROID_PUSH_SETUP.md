@@ -70,12 +70,12 @@ plugins {
 ```groovy
 // Groovy — android/app/build.gradle
 dependencies {
-    implementation "com.google.firebase:firebase-messaging:22.0.0" // or latest version
+    implementation "com.google.firebase:firebase-messaging:23.0.6" // or latest version
 }
 
 // Kotlin DSL — android/app/build.gradle.kts
 dependencies {
-    implementation("com.google.firebase:firebase-messaging:22.0.0") // or latest version
+    implementation("com.google.firebase:firebase-messaging:23.0.6") // or latest version
 }
 ```
 
@@ -96,6 +96,8 @@ This is simplest way to implement push and everything is handled by suprsend bac
     </intent-filter>
 </service>
 ```
+
+The SDK fetches this device's FCM token itself and keeps it up to date. It attaches the token to the user at `SuprSend.identify`, and removes it on `SuprSend.reset()` (unless you pass `unsubscribePush: false`). With `SuprSend.changeTenant(..., pushTokenAction: PushTokenAction.copy)` or `PushTokenAction.move` it also attaches the token to the new tenant. You don't need to call `SuprSend.user.addPush` on Android: it only sends a request to add the token you pass.
 
 ## Targeting Android 13 (API-33)
 

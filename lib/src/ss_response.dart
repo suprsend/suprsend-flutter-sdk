@@ -1,3 +1,7 @@
+import 'dart:convert';
+
+import 'preference_models.dart';
+
 class SSResponse {
   final String status;
   final int? statusCode;
@@ -28,4 +32,100 @@ class SSResponse {
   @override
   String toString() => 'SSResponse(status: $status, statusCode: $statusCode, '
       'errorType: $errorType, errorMessage: $errorMessage)';
+}
+
+/// Response carrying all preference data. On success [body] is the full,
+/// current data.
+class PreferenceResponse extends SSResponse {
+  final PreferenceData? body;
+
+  const PreferenceResponse({
+    required super.status,
+    super.statusCode,
+    super.errorType,
+    super.errorMessage,
+    this.body,
+  });
+
+  factory PreferenceResponse.fromMap(Map<dynamic, dynamic>? map) {
+    final (base, body) = _parse(map, PreferenceData.fromJson);
+    return PreferenceResponse(
+      status: base.status,
+      statusCode: base.statusCode,
+      errorType: base.errorType,
+      errorMessage: base.errorMessage,
+      body: body,
+    );
+  }
+}
+
+/// Response carrying one category.
+class CategoryResponse extends SSResponse {
+  final PreferenceCategory? body;
+
+  const CategoryResponse({
+    required super.status,
+    super.statusCode,
+    super.errorType,
+    super.errorMessage,
+    this.body,
+  });
+
+  factory CategoryResponse.fromMap(Map<dynamic, dynamic>? map) {
+    final (base, body) = _parse(map, PreferenceCategory.fromJson);
+    return CategoryResponse(
+      status: base.status,
+      statusCode: base.statusCode,
+      errorType: base.errorType,
+      errorMessage: base.errorMessage,
+      body: body,
+    );
+  }
+}
+
+/// Response carrying a page of categories.
+class CategoriesResponse extends SSResponse {
+  final CategoriesData? body;
+
+  const CategoriesResponse({
+    required super.status,
+    super.statusCode,
+    super.errorType,
+    super.errorMessage,
+    this.body,
+  });
+
+  factory CategoriesResponse.fromMap(Map<dynamic, dynamic>? map) {
+    final (base, body) = _parse(map, CategoriesData.fromJson);
+    return CategoriesResponse(
+      status: base.status,
+      statusCode: base.statusCode,
+      errorType: base.errorType,
+      errorMessage: base.errorMessage,
+      body: body,
+    );
+  }
+}
+
+// Native plugins send preference bodies as a JSON string. A body that can't be
+// parsed turns the response into an error, like the native SDKs.
+(SSResponse, T?) _parse<T>(
+    Map<dynamic, dynamic>? map, T Function(Map<String, dynamic>) fromJson) {
+  final base = SSResponse.fromMap(map);
+  final body = map?['body'];
+  if (body is! String || body.isEmpty) return (base, null);
+  try {
+    final decoded = json.decode(body);
+    return (base, decoded is Map<String, dynamic> ? fromJson(decoded) : null);
+  } catch (e) {
+    return (
+      SSResponse(
+        status: 'error',
+        statusCode: base.statusCode,
+        errorType: 'UNKNOWN_ERROR',
+        errorMessage: 'Invalid preference data: $e',
+      ),
+      null,
+    );
+  }
 }

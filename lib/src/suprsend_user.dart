@@ -2,12 +2,16 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 
+import 'preferences.dart';
 import 'ss_response.dart';
 
 class SuprSendUser {
   final MethodChannel _channel;
 
-  SuprSendUser(this._channel);
+  /// The user's notification preferences.
+  final SuprSendPreferences preferences;
+
+  SuprSendUser(this._channel) : preferences = SuprSendPreferences(_channel);
 
   Future<SSResponse> _invoke(String method, [dynamic args]) async {
     final result = await _channel.invokeMethod<dynamic>(method, args);
@@ -56,6 +60,11 @@ class SuprSendUser {
       });
 
   /// `increment('login_count', 1)` or `increment({'login_count': 1})`.
+  ///
+  /// Negative values decrement. On iOS with CocoaPods (SuprSendSwift 2.0.0)
+  /// values are rounded to about 7 significant digits, e.g. `123456789` is
+  /// sent as `123456790`. Android and iOS with Swift Package Manager send
+  /// them unchanged.
   Future<SSResponse> increment(Object keyOrProperties, [num? value]) =>
       _invoke('increment', {
         'properties': _toProperties<num>('increment', keyOrProperties, value)
@@ -102,6 +111,23 @@ class SuprSendUser {
 
   Future<SSResponse> removeWhatsapp(String mobile) =>
       _invoke('removeWhatsapp', {'value': mobile});
+
+  /// Adds a Slack channel, e.g. `{'email': ..., 'access_token': ...}` or
+  /// `{'incoming_webhook': {'url': ...}}`.
+  Future<SSResponse> addSlack(Map<String, dynamic> data) =>
+      _invoke('addSlack', {'value': data});
+
+  Future<SSResponse> removeSlack(Map<String, dynamic> data) =>
+      _invoke('removeSlack', {'value': data});
+
+  /// Adds a Microsoft Teams channel, e.g.
+  /// `{'tenant_id': ..., 'service_url': ..., 'conversation_id': ...}` or
+  /// `{'incoming_webhook': {'url': ...}}`.
+  Future<SSResponse> addMSTeams(Map<String, dynamic> data) =>
+      _invoke('addMSTeams', {'value': data});
+
+  Future<SSResponse> removeMSTeams(Map<String, dynamic> data) =>
+      _invoke('removeMSTeams', {'value': data});
 
   Future<SSResponse> setPreferredLanguage(String language) =>
       _invoke('setPreferredLanguage', {'value': language});

@@ -6,78 +6,126 @@ import android.os.Looper
 import androidx.annotation.NonNull
 import app.suprsend.AppInfo
 import app.suprsend.ClientInfo
+import app.suprsend.Emitter
+import app.suprsend.PushTokenAction
 import app.suprsend.RefreshUserTokenCallback
 import app.suprsend.SuprSend
+import app.suprsend.base.ResponseCallback
 import app.suprsend.log.LogLevel
 import app.suprsend.model.ApiResponse
-import app.suprsend.model.ResponseStatus
+import app.suprsend.model.ResponseError
+import app.suprsend.user.preference.CategoriesAPIResponse
+import app.suprsend.user.preference.CategoryAPIResponse
+import app.suprsend.user.preference.ChannelLevelPreferenceOptions
+import app.suprsend.user.preference.MonthDay
+import app.suprsend.user.preference.PreferenceAPIResponse
+import app.suprsend.user.preference.PreferenceOptions
+import app.suprsend.user.preference.PreferenceTags
+import app.suprsend.user.preference.Preferences
+import app.suprsend.user.preference.PropertyValue
+import app.suprsend.user.preference.UpdateCategoryDigestSchedulePayload
+import app.suprsend.user.preference.UpdateCategoryPropertyPayload
+import app.suprsend.user.preference.WeekDay
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.MethodChannel.MethodCallHandler
 import io.flutter.plugin.common.MethodChannel.Result
 import org.json.JSONObject
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 class SuprsendFlutterSdkPlugin : FlutterPlugin, MethodCallHandler {
 
   private lateinit var channel: MethodChannel
   private lateinit var context: Context
 
-  private val executor = Executors.newSingleThreadExecutor()
   private val mainHandler = Handler(Looper.getMainLooper())
 
-  // Latest user token, so the native callback can pass the expiring token to Dart like iOS.
-  @Volatile
-  private var currentUserToken: String? = null
+  // Native preference listeners forwarded to Dart; removed when the engine detaches.
+  private val emitterListeners = mutableListOf<Emitter.Listener>()
 
   companion object {
     // Max time to wait for the Dart refreshUserToken callback to return a token.
-    private const val REFRESH_TOKEN_TIMEOUT_SECONDS = 30L
+    private const val REFRESH_TOKEN_TIMEOUT_MILLIS = 30_000L
   }
 
   override fun onAttachedToEngine(@NonNull binding: FlutterPlugin.FlutterPluginBinding) {
     context = binding.applicationContext
     channel = MethodChannel(binding.binaryMessenger, "suprsend_flutter_sdk")
     channel.setMethodCallHandler(this)
+    val emitter = SuprSend.shared.emitter
+    emitterListeners += emitter.on(Emitter.Event.PREFERENCES_UPDATED) { sendPreferenceEvent("preferencesUpdated", it) }
+    emitterListeners += emitter.on(Emitter.Event.PREFERENCES_ERROR) { sendPreferenceEvent("preferencesError", it) }
   }
 
   override fun onDetachedFromEngine(@NonNull binding: FlutterPlugin.FlutterPluginBinding) {
     channel.setMethodCallHandler(null)
+    val emitter = SuprSend.shared.emitter
+    emitterListeners.forEach { emitter.off(it) }
+    emitterListeners.clear()
   }
 
   override fun onMethodCall(@NonNull call: MethodCall, @NonNull result: Result) {
+    val ss = SuprSend.shared
+    val user = ss.user
     when (call.method) {
       "configure" -> configure(call, result)
-      "changeTenant" -> changeTenant(call, result)
-      "enableLogging" -> enableLogging(result)
-      "isIdentified" -> isIdentified(call, result)
-      "getDistinctId" -> getDistinctId(result)
-      // iOS-only helpers: no-op on Android (FCM uses setAndroidFcmPush).
+      "enableLogging" -> {
+        SuprSend.setLogLevel(LogLevel.VERBOSE)
+        result.success(null)
+      }
+      "isIdentified" -> result.success(ss.isIdentified(call.argument<Boolean>("checkUserToken") ?: false))
+      "getDistinctId" -> result.success(ss.getDistinctId())
+      // iOS-only helpers: no-op on Android, where the SDK registers the device's FCM token itself.
       "registerForPush",
       "updatePushSubscription",
       "removePushSubscription" -> result.success(successMap())
-      "identify",
-      "reset",
-      "track",
-      "set",
-      "setOnce",
-      "increment",
-      "append",
-      "remove",
-      "unset",
-      "addEmail",
-      "removeEmail",
-      "addSms",
-      "removeSms",
-      "addWhatsapp",
-      "removeWhatsapp",
-      "setPreferredLanguage",
-      "setTimezone",
-      "setAndroidFcmPush",
-      "removeAndroidFcmPush" -> runAsync(call, result)
+
+      "identify" -> respond(result) { identify(call, it) }
+      "reset" -> respond(result) { ss.reset(call.argument<Boolean>("unsubscribePush") ?: true, it) }
+      "track" -> respond(result) {
+        ss.track(
+          call.argument<String>("event") ?: "",
+          jsonOf(call.argument("properties")),
+          SuprSend.TrackOptions(call.argument<String>("tenantId")),
+          it,
+        )
+      }
+      "changeTenant" -> respond(result) {
+        ss.changeTenant(call.argument<String>("tenantId"), pushTokenAction(call.argument("pushTokenAction")), it)
+      }
+
+      "set" -> respond(result) { user.set(requireJson(call, "properties"), it) }
+      "setOnce" -> respond(result) { user.setOnce(requireJson(call, "properties"), it) }
+      "increment" -> respond(result) { user.increment(numberMap(call.argument("properties")), it) }
+      "append" -> respond(result) { user.append(requireJson(call, "properties"), it) }
+      "remove" -> respond(result) { user.remove(requireJson(call, "properties"), it) }
+      "unset" -> respond(result) { user.unset(call.argument<List<String>>("keys") ?: emptyList(), it) }
+      "addEmail" -> respond(result) { user.addEmail(stringValue(call), it) }
+      "removeEmail" -> respond(result) { user.removeEmail(stringValue(call), it) }
+      "addSms" -> respond(result) { user.addSms(stringValue(call), it) }
+      "removeSms" -> respond(result) { user.removeSms(stringValue(call), it) }
+      "addWhatsapp" -> respond(result) { user.addWhatsapp(stringValue(call), it) }
+      "removeWhatsapp" -> respond(result) { user.removeWhatsapp(stringValue(call), it) }
+      "addSlack" -> respond(result) { user.addSlack(requireJson(call, "value"), it) }
+      "removeSlack" -> respond(result) { user.removeSlack(requireJson(call, "value"), it) }
+      "addMSTeams" -> respond(result) { user.addMSTeams(requireJson(call, "value"), it) }
+      "removeMSTeams" -> respond(result) { user.removeMSTeams(requireJson(call, "value"), it) }
+      "setPreferredLanguage" -> respond(result) { user.setPreferredLanguage(stringValue(call), it) }
+      "setTimezone" -> respond(result) { user.setTimezone(stringValue(call), it) }
+      "setAndroidFcmPush" -> respond(result) { user.addFcmPush(call.argument<String>("token") ?: "", it) }
+      "removeAndroidFcmPush" -> respond(result) { user.removeFcmPush(call.argument<String>("token") ?: "", it) }
+
+      "getPreferences",
+      "getCategories",
+      "getCategory",
+      "getOverallChannelPreferences",
+      "updateCategoryPreference",
+      "updateChannelPreferenceInCategory",
+      "updateOverallChannelPreference",
+      "updateDigestScheduleInCategory",
+      "updatePropertiesInCategory" -> handlePreferences(call, result, user.preferences)
+
       else -> result.notImplemented()
     }
   }
@@ -102,116 +150,155 @@ class SuprsendFlutterSdkPlugin : FlutterPlugin, MethodCallHandler {
     result.success(null)
   }
 
-  private fun changeTenant(call: MethodCall, result: Result) {
-    // Static companion call — switches the active tenant without re-identifying.
-    SuprSend.changeTenant(call.argument<String>("tenantId"))
-    result.success(null)
-  }
-
-  private fun enableLogging(result: Result) {
-    runCatching { SuprSend.getInstance().setLogLevel(LogLevel.VERBOSE) }
-    result.success(null)
-  }
-
-  private fun isIdentified(call: MethodCall, result: Result) {
-    val checkUserToken = call.argument<Boolean>("checkUserToken") ?: false
-    val identified = runCatching { SuprSend.getInstance().isIdentified(checkUserToken) }
-      .getOrDefault(false)
-    result.success(identified)
-  }
-
-  private fun getDistinctId(result: Result) {
-    val distinctId = runCatching { SuprSend.getInstance().getDistinctId() }.getOrNull()
-    result.success(distinctId)
-  }
-
-  private fun runAsync(call: MethodCall, result: Result) {
-    executor.execute {
-      val response: ApiResponse? = try {
-        dispatch(call)
-      } catch (e: Exception) {
-        ApiResponse(status = ResponseStatus.ERROR, message = e.message, exception = e)
-      }
-      mainHandler.post { result.success(response?.let { toMap(it) } ?: successMap()) }
+  private fun identify(call: MethodCall, callback: ResponseCallback<ApiResponse>) {
+    val userToken = call.argument<String>("userToken")
+    val tenantId = call.argument<String>("tenantId")
+    val options = if (call.argument<Boolean>("hasRefreshUserToken") == true) {
+      SuprSend.IdentifyOptions(userToken, tenantId, refreshUserTokenCallback())
+    } else {
+      SuprSend.IdentifyOptions(userToken, tenantId)
     }
+    SuprSend.shared.identify(call.argument<String>("distinctId") ?: "", options, callback)
   }
 
-  private fun dispatch(call: MethodCall): ApiResponse? {
-    val ss = SuprSend.getInstance()
-    val user = ss.user
-    return when (call.method) {
-      "identify" -> {
-        val userToken = call.argument<String>("userToken")
-        currentUserToken = userToken
-        val refreshCallback =
-          if (call.argument<Boolean>("hasRefreshUserToken") == true) refreshTokenCallback() else null
-        ss.identify(
-          distinctId = call.argument<String>("distinctId") ?: "",
-          userToken = userToken,
-          tenantId = call.argument<String>("tenantId"),
-          refreshUserToken = refreshCallback,
-        )
+  // Bridges the native refresh callback to Dart. Completes with null when Dart fails or doesn't answer in time,
+  // so requests waiting on the token go out with the current one instead of hanging.
+  private fun refreshUserTokenCallback(): RefreshUserTokenCallback = object : RefreshUserTokenCallback {
+    override fun refresh(
+      oldUserToken: String,
+      tokenPayload: JSONObject,
+      completion: RefreshUserTokenCallback.Completion,
+    ) {
+      val done = AtomicBoolean(false)
+      lateinit var timeout: Runnable
+      fun complete(token: String?) {
+        if (!done.compareAndSet(false, true)) return
+        mainHandler.removeCallbacks(timeout)
+        completion.complete(token?.takeIf { it.isNotBlank() })
       }
-      "reset" -> {
-        ss.reset(call.argument<Boolean>("unsubscribePush") ?: true)
-        null
-      }
-      "track" -> {
-        val event = call.argument<String>("event") ?: ""
-        val properties = jsonOf(call.argument("properties"))
-        if (properties != null) ss.track(event, properties) else ss.track(event)
-      }
-      "set" -> user.set(requireJson(call, "properties"))
-      "setOnce" -> user.setOnce(requireJson(call, "properties"))
-      "increment" -> user.increment(numberMap(call.argument("properties")))
-      "append" -> user.append(requireJson(call, "properties"))
-      "remove" -> user.remove(requireJson(call, "properties"))
-      "unset" -> user.unset(call.argument<List<String>>("keys") ?: emptyList())
-      "addEmail" -> user.addEmail(call.argument<String>("value") ?: "")
-      "removeEmail" -> user.removeEmail(call.argument<String>("value") ?: "")
-      "addSms" -> user.addSms(call.argument<String>("value") ?: "")
-      "removeSms" -> user.removeSms(call.argument<String>("value") ?: "")
-      "addWhatsapp" -> user.addWhatsapp(call.argument<String>("value") ?: "")
-      "removeWhatsapp" -> user.removeWhatsapp(call.argument<String>("value") ?: "")
-      "setPreferredLanguage" -> user.setPreferredLanguage(call.argument<String>("value") ?: "")
-      "setTimezone" -> user.setTimezone(call.argument<String>("value") ?: "")
-      "setAndroidFcmPush" -> user.addFcmPush(call.argument<String>("token") ?: "")
-      "removeAndroidFcmPush" -> user.removeFcmPush(call.argument<String>("token") ?: "")
-      else -> null
-    }
-  }
-
-  // Bridges the native RefreshUserTokenCallback to Dart; blocks the worker thread (never the main thread) until Dart returns.
-  private fun refreshTokenCallback() = object : RefreshUserTokenCallback {
-    override fun getToken(distinctId: String): String {
-      val latch = CountDownLatch(1)
-      val holder = arrayOfNulls<String>(1)
+      timeout = Runnable { complete(null) }
+      mainHandler.postDelayed(timeout, REFRESH_TOKEN_TIMEOUT_MILLIS)
       mainHandler.post {
         channel.invokeMethod(
           "refreshUserToken",
-          mapOf("distinctId" to distinctId, "oldUserToken" to currentUserToken),
+          mapOf("oldUserToken" to oldUserToken),
           object : Result {
-            override fun success(result: Any?) {
-              holder[0] = result as? String
-              latch.countDown()
-            }
-
-            override fun error(code: String, message: String?, details: Any?) {
-              latch.countDown()
-            }
-
-            override fun notImplemented() {
-              latch.countDown()
-            }
+            override fun success(result: Any?) = complete(result as? String)
+            override fun error(code: String, message: String?, details: Any?) = complete(null)
+            override fun notImplemented() = complete(null)
           },
         )
       }
-      latch.await(REFRESH_TOKEN_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-      val newToken = holder[0]
-      if (!newToken.isNullOrBlank()) currentUserToken = newToken
-      return newToken ?: ""
     }
   }
+
+  private fun handlePreferences(call: MethodCall, result: Result, preferences: Preferences) {
+    val category = call.argument<String>("category") ?: ""
+    val channelName = call.argument<String>("channel") ?: ""
+    when (call.method) {
+      "getPreferences" -> respond(result, ::preferenceMap) { preferences.getPreferences(preferenceArgs(call), it) }
+      "getCategories" -> respond(result, ::categoriesMap) { preferences.getCategories(categoryArgs(call), it) }
+      "getCategory" -> respond(result, ::categoryMap) { preferences.getCategory(category, preferenceArgs(call), it) }
+      "getOverallChannelPreferences" -> respond(result, ::preferenceMap) {
+        preferences.getOverallChannelPreferences(preferenceArgs(call), it)
+      }
+      // Optimistic updates: return the updated local data now; the server's reply arrives as a preference event.
+      "updateCategoryPreference" -> replyNow(result, ::preferenceMap) {
+        preferences.updateCategoryPreference(category, preferenceOption(call), preferenceArgs(call))
+      }
+      "updateChannelPreferenceInCategory" -> replyNow(result, ::preferenceMap) {
+        preferences.updateChannelPreferenceInCategory(channelName, preferenceOption(call), category, preferenceArgs(call))
+      }
+      "updateOverallChannelPreference" -> replyNow(result, ::preferenceMap) {
+        preferences.updateOverallChannelPreference(channelName, channelLevelOption(call), preferenceArgs(call))
+      }
+      "updateDigestScheduleInCategory" -> respond(result, ::categoryMap) {
+        preferences.updateDigestScheduleInCategory(
+          category, digestSchedulePayload(call.argument("digestSchedule")), preferenceArgs(call), it)
+      }
+      "updatePropertiesInCategory" -> respond(result, ::categoryMap) {
+        preferences.updatePropertiesInCategory(
+          category, propertyPayloads(call.argument("properties")), preferenceArgs(call), it)
+      }
+    }
+  }
+
+  // region argument parsing
+
+  private fun preferenceArgs(call: MethodCall): Preferences.Args? {
+    val args = call.argument<Map<String, Any?>>("args") ?: return null
+    return Preferences.Args(
+      tenantId = args["tenantId"] as? String,
+      showOptOutChannels = args["showOptOutChannels"] as? Boolean,
+      tags = tags(args["tags"]),
+      locale = args["locale"] as? String,
+    )
+  }
+
+  private fun categoryArgs(call: MethodCall): Preferences.CategoryArgs? {
+    val args = call.argument<Map<String, Any?>>("args") ?: return null
+    return Preferences.CategoryArgs(
+      tenantId = args["tenantId"] as? String,
+      showOptOutChannels = args["showOptOutChannels"] as? Boolean,
+      tags = tags(args["tags"]),
+      locale = args["locale"] as? String,
+      limit = (args["limit"] as? Number)?.toInt(),
+      offset = (args["offset"] as? Number)?.toInt(),
+    )
+  }
+
+  private fun tags(value: Any?): PreferenceTags? = when (value) {
+    is String -> PreferenceTags.of(value)
+    is Map<*, *> -> PreferenceTags.of(value.entries.associate { (k, v) -> k.toString() to v })
+    else -> null
+  }
+
+  private fun preferenceOption(call: MethodCall): PreferenceOptions =
+    PreferenceOptions.fromWire(call.argument<String>("preference"))
+
+  private fun channelLevelOption(call: MethodCall): ChannelLevelPreferenceOptions {
+    val wire = call.argument<String>("preference")
+    return ChannelLevelPreferenceOptions.values().firstOrNull { it.wireValue == wire }
+      ?: throw IllegalArgumentException("Unknown channel preference: $wire")
+  }
+
+  private fun digestSchedulePayload(map: Map<String, Any?>?): UpdateCategoryDigestSchedulePayload {
+    val schedule = map ?: throw IllegalArgumentException("digestSchedule is missing")
+    return UpdateCategoryDigestSchedulePayload(
+      id = schedule["id"] as? String ?: "",
+      time = schedule["time"] as? String,
+      dtstart = schedule["dtstart"] as? String,
+      weekdays = (schedule["weekdays"] as? List<*>)?.let { weekDays(it) },
+      monthdays = (schedule["monthdays"] as? List<*>)?.mapNotNull { day ->
+        val m = day as? Map<*, *> ?: return@mapNotNull null
+        val pos = (m["pos"] as? Number)?.toInt() ?: return@mapNotNull null
+        MonthDay(pos = pos, day = (m["day"] as? List<*>)?.let { weekDays(it) })
+      },
+    )
+  }
+
+  private fun weekDays(values: List<*>): List<WeekDay> = values.mapNotNull { WeekDay.fromWire(it as? String) }
+
+  private fun propertyPayloads(list: List<Map<String, Any?>>?): List<UpdateCategoryPropertyPayload> =
+    list.orEmpty().map { entry ->
+      val key = entry["key"] as? String ?: throw IllegalArgumentException("property key is missing")
+      UpdateCategoryPropertyPayload(key, propertyValue(entry["value"]))
+    }
+
+  private fun propertyValue(value: Any?): PropertyValue = when (value) {
+    is String -> PropertyValue.of(value)
+    is Number -> PropertyValue.of(value.toDouble())
+    is List<*> -> PropertyValue.of(value.map { it.toString() })
+    else -> throw IllegalArgumentException("property value must be a String, number or List<String>")
+  }
+
+  private fun pushTokenAction(value: String?): PushTokenAction = when (value) {
+    "copy" -> PushTokenAction.COPY
+    "move" -> PushTokenAction.MOVE
+    else -> PushTokenAction.NONE
+  }
+
+  private fun stringValue(call: MethodCall): String = call.argument<String>("value") ?: ""
 
   private fun requireJson(call: MethodCall, key: String): JSONObject =
     jsonOf(call.argument(key)) ?: JSONObject()
@@ -225,12 +312,75 @@ class SuprsendFlutterSdkPlugin : FlutterPlugin, MethodCallHandler {
     return out
   }
 
-  private fun toMap(response: ApiResponse): Map<String, Any?> = mapOf(
-    "status" to if (response.isSuccess()) "success" else "error",
-    "statusCode" to response.statusCode,
-    "errorType" to response.errorType?.name,
-    "errorMessage" to (response.message ?: response.exception?.message),
+  // endregion
+
+  // region replies
+
+  // Runs a native callback-form call. The callback arrives on the main thread; Flutter gets exactly one reply,
+  // including when building the call's arguments throws.
+  private fun respond(result: Result, block: (ResponseCallback<ApiResponse>) -> Unit) =
+    respond(result, ::apiMap, block)
+
+  private fun <T> respond(result: Result, toMap: (T) -> Map<String, Any?>, block: (ResponseCallback<T>) -> Unit) {
+    val replied = AtomicBoolean(false)
+    try {
+      block(ResponseCallback { response -> if (replied.compareAndSet(false, true)) result.success(toMap(response)) })
+    } catch (e: Exception) {
+      if (replied.compareAndSet(false, true)) result.success(exceptionMap(e))
+    }
+  }
+
+  private fun <T> replyNow(result: Result, toMap: (T) -> Map<String, Any?>, block: () -> T) {
+    val response = try {
+      block()
+    } catch (e: Exception) {
+      result.success(exceptionMap(e))
+      return
+    }
+    result.success(toMap(response))
+  }
+
+  private fun sendPreferenceEvent(event: String, response: PreferenceAPIResponse) {
+    // The native emitter delivers on the main thread, as invokeMethod requires.
+    channel.invokeMethod("preferencesEvent", mapOf("event" to event, "response" to preferenceMap(response)))
+  }
+
+  private fun apiMap(response: ApiResponse): Map<String, Any?> =
+    responseMap(response.isSuccess(), response.statusCode, response.error, response.exception, null)
+
+  private fun preferenceMap(response: PreferenceAPIResponse): Map<String, Any?> =
+    responseMap(response.isSuccess(), response.statusCode, response.error, null,
+      response.body?.let { PreferenceJson.data(it).toString() })
+
+  private fun categoryMap(response: CategoryAPIResponse): Map<String, Any?> =
+    responseMap(response.isSuccess(), response.statusCode, response.error, null,
+      response.body?.let { PreferenceJson.category(it).toString() })
+
+  private fun categoriesMap(response: CategoriesAPIResponse): Map<String, Any?> =
+    responseMap(response.isSuccess(), response.statusCode, response.error, null,
+      response.body?.let { PreferenceJson.categories(it).toString() })
+
+  private fun responseMap(
+    success: Boolean,
+    statusCode: Int?,
+    error: ResponseError?,
+    exception: Exception?,
+    body: String?,
+  ): Map<String, Any?> = mapOf(
+    "status" to if (success) "success" else "error",
+    "statusCode" to statusCode,
+    "errorType" to error?.type?.name,
+    "errorMessage" to (error?.message ?: exception?.message),
+    "body" to body,
+  )
+
+  private fun exceptionMap(e: Exception): Map<String, Any?> = mapOf(
+    "status" to "error",
+    "errorType" to "UNKNOWN_ERROR",
+    "errorMessage" to (e.message ?: e.javaClass.simpleName),
   )
 
   private fun successMap(): Map<String, Any?> = mapOf("status" to "success")
+
+  // endregion
 }

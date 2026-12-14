@@ -18,7 +18,7 @@ let package = Package(
         .library(name: "suprsend-flutter-sdk", targets: ["suprsend_flutter_sdk"])
     ],
     dependencies: [
-        .package(url: "https://github.com/suprsend/suprsend-swift-sdk.git", from: "2.1.2")
+        .package(url: "https://github.com/suprsend/suprsend-swift-sdk.git", from: "2.1.3")
     ],
     targets: [
         .target(
@@ -27,6 +27,12 @@ let package = Package(
                 // `SuprSendSwift` re-exports the `SuprSend` module under the name
                 // CocoaPods uses, so `import SuprSendSwift` works with both.
                 .product(name: "SuprSendSwift", package: "suprsend-swift-sdk")
+            ],
+            swiftSettings: [
+                // SwiftPM always resolves SuprSendSwift 2.1.3+, so the plugin enables the
+                // features CocoaPods' 2.0.0 lacks (preferences, changeTenant's pushTokenAction).
+                // The podspec doesn't define it.
+                .define("SUPRSEND_SPM")
             ]
         )
     ]

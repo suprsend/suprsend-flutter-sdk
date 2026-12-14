@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 
 import '../screens/home_screen.dart';
 import '../screens/login_screen.dart';
+import '../screens/preferences_screen.dart';
 import '../screens/profile_screen.dart';
 import '../screens/splash_screen.dart';
 import '../services/auth_controller.dart';
@@ -17,6 +18,7 @@ class AppRouter {
   static const String login = '/login';
   static const String home = '/home';
   static const String profile = '/profile';
+  static const String preferences = '/preferences';
 
   static GoRouter create(AuthController auth) {
     return GoRouter(
@@ -35,8 +37,12 @@ class AppRouter {
         ),
         GoRoute(
           path: home,
-          builder: (context, state) =>
-              HomeScreen(distinctId: auth.distinctId ?? ''),
+          builder: (context, state) => HomeScreen(
+              distinctId: auth.distinctId ?? '', tenantId: auth.tenantId),
+        ),
+        GoRoute(
+          path: preferences,
+          builder: (context, state) => const PreferencesScreen(),
         ),
         GoRoute(
           path: profile,

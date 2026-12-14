@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 
+import 'emitter.dart';
+import 'options.dart';
 import 'ss_response.dart';
 import 'suprsend_user.dart';
 import 'version.dart';
@@ -18,6 +20,9 @@ class SuprSend {
 
   static final SuprSendUser user = SuprSendUser(_channel);
 
+  /// Preference events (`preferencesUpdated`, `preferencesError`).
+  static final SSEmitter emitter = createEmitter(_ensureHandlerRegistered);
+
   static SSRefreshUserTokenCallback? _refreshUserToken;
   static bool _handlerRegistered = false;
 
@@ -27,6 +32,7 @@ class SuprSend {
     String? appName,
     String? appVersion,
   }) {
+    _ensureHandlerRegistered();
     _channel.invokeMethod<void>('configure', {
       'publicKey': publicKey,
       'host': host,
@@ -65,6 +71,9 @@ class SuprSend {
 
   static Future<dynamic> _handleNativeCall(MethodCall call) async {
     switch (call.method) {
+      case 'preferencesEvent':
+        dispatchPreferenceEvent(emitter, call.arguments);
+        return null;
       case 'refreshUserToken':
         final callback = _refreshUserToken;
         if (callback == null) return null;
@@ -101,13 +110,17 @@ class SuprSend {
     return result ?? false;
   }
 
+  /// Tracks an event. [TrackOptions.tenantId] attributes this one event to a
+  /// tenant without changing the active tenant.
   static Future<SSResponse> track(
     String event, [
     Map<String, dynamic>? properties,
+    TrackOptions? options,
   ]) async {
     final result = await _channel.invokeMethod<dynamic>('track', {
       'event': event,
       'properties': properties,
+      'tenantId': options?.tenantId,
     });
     return SSResponse.fromMap(result as Map<dynamic, dynamic>?);
   }
@@ -119,8 +132,25 @@ class SuprSend {
     return SSResponse.fromMap(result as Map<dynamic, dynamic>?);
   }
 
-  static Future<void> changeTenant(String tenantId) {
-    return _channel.invokeMethod<void>('changeTenant', {'tenantId': tenantId});
+  /// Switches the active tenant of the identified user. A `null` or empty
+  /// [tenantId] clears the active tenant, so later calls use the default
+  /// tenant. [pushTokenAction] says what happens to this device's push token:
+  /// `copy` also attaches it to the new tenant, `move` moves it there. If
+  /// attaching fails, the previous tenant is restored and the error is
+  /// returned.
+  ///
+  /// On iOS, clearing the tenant needs Swift Package Manager (SuprSendSwift
+  /// 2.1.3+). With CocoaPods, clearing and any [pushTokenAction] other than
+  /// [PushTokenAction.none] return an `UNSUPPORTED_ACTION` error.
+  static Future<SSResponse> changeTenant(
+    String? tenantId, {
+    PushTokenAction pushTokenAction = PushTokenAction.none,
+  }) async {
+    final result = await _channel.invokeMethod<dynamic>('changeTenant', {
+      'tenantId': tenantId,
+      'pushTokenAction': pushTokenAction.name,
+    });
+    return SSResponse.fromMap(result as Map<dynamic, dynamic>?);
   }
 
   static Future<void> enableLogging() {

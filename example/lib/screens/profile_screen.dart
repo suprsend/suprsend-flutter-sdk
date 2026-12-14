@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:suprsend_flutter_sdk/suprsend_flutter_sdk.dart';
 
 import '../router/app_router.dart';
 
@@ -15,7 +16,8 @@ class ProfileScreen extends StatefulWidget {
 
   final String distinctId;
   final String? tenantId;
-  final Future<void> Function(String tenantId) onChangeTenant;
+  // A null tenantId clears the active tenant.
+  final Future<SSResponse> Function(String? tenantId) onChangeTenant;
   final Future<void> Function() onLogout;
 
   @override
@@ -37,13 +39,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> _changeTenant() async {
     final tenant = _tenantController.text.trim();
-    if (tenant.isEmpty || _changingTenant) return;
+    if (tenant.isEmpty) return;
+    await _switchTenant(tenant, 'Changed tenant to $tenant', 'Change tenant');
+  }
+
+  // Back to the default tenant. On iOS this needs Swift Package Manager; this
+  // example builds iOS with CocoaPods, so there it shows UNSUPPORTED_ACTION.
+  Future<void> _clearTenant() async {
+    await _switchTenant(null, 'Cleared tenant', 'Clear tenant');
+  }
+
+  Future<void> _switchTenant(
+      String? tenant, String successMessage, String action) async {
+    if (_changingTenant) return;
     setState(() => _changingTenant = true);
     try {
-      await widget.onChangeTenant(tenant);
-      _toast('Changed tenant to $tenant');
+      final response = await widget.onChangeTenant(tenant);
+      if (response.isSuccess && tenant == null) _tenantController.clear();
+      _toast(response.isSuccess
+          ? successMessage
+          : '$action failed: ${response.errorMessage}');
     } catch (e) {
-      _toast('Change tenant failed: $e');
+      _toast('$action failed: $e');
     } finally {
       if (mounted) setState(() => _changingTenant = false);
     }
@@ -155,6 +172,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         : const Text('Change'),
                   ),
                 ],
+              ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: _changingTenant ? null : _clearTenant,
+                  child: const Text('Clear tenant'),
+                ),
               ),
               const Spacer(),
               OutlinedButton(

@@ -9,9 +9,11 @@ class HomeScreen extends StatefulWidget {
   const HomeScreen({
     super.key,
     required this.distinctId,
+    this.tenantId,
   });
 
   final String distinctId;
+  final String? tenantId;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -23,6 +25,13 @@ class _HomeScreenState extends State<HomeScreen> {
   static const String _sampleMobile = '+918989898989';
   // Dummy value for testing the bridge; real tokens are registered natively.
   static const String _samplePushToken = 'dummy_push_token';
+  static const Map<String, dynamic> _sampleSlack = {
+    'email': _sampleEmail,
+    'access_token': 'xoxb-dummy-token',
+  };
+  static const Map<String, dynamic> _sampleMSTeams = {
+    'incoming_webhook': {'url': 'https://example.com/teams-webhook'},
+  };
 
   @override
   void initState() {
@@ -127,6 +136,14 @@ class _HomeScreenState extends State<HomeScreen> {
                           () => SuprSend.user.addPush(_samplePushToken)),
                       _action('Remove push',
                           () => SuprSend.user.removePush(_samplePushToken)),
+                      _action('Add Slack',
+                          () => SuprSend.user.addSlack(_sampleSlack)),
+                      _action('Remove Slack',
+                          () => SuprSend.user.removeSlack(_sampleSlack)),
+                      _action('Add MS Teams',
+                          () => SuprSend.user.addMSTeams(_sampleMSTeams)),
+                      _action('Remove MS Teams',
+                          () => SuprSend.user.removeMSTeams(_sampleMSTeams)),
                       _section('PROPERTIES (MAP)'),
                       _action(
                         'Set',
@@ -177,6 +194,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       _action('Unset (single key)',
                           () => SuprSend.user.unset('city')),
                       _section('PREFERENCES'),
+                      _link('Notification preferences',
+                          () => context.push(AppRouter.preferences)),
                       _action('Set preferred language',
                           () => SuprSend.user.setPreferredLanguage('en')),
                       _action('Set timezone',
@@ -189,6 +208,15 @@ class _HomeScreenState extends State<HomeScreen> {
                           {'source': 'home_screen'},
                         ),
                       ),
+                      if (widget.tenantId != null)
+                        _action(
+                          'Track event for tenant ${widget.tenantId}',
+                          () => SuprSend.track(
+                            'home_button_clicked',
+                            {'source': 'home_screen'},
+                            TrackOptions(tenantId: widget.tenantId),
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -209,6 +237,21 @@ class _HomeScreenState extends State<HomeScreen> {
             .textTheme
             .labelSmall
             ?.copyWith(letterSpacing: 0.5),
+      ),
+    );
+  }
+
+  Widget _link(String label, VoidCallback onPressed) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: OutlinedButton.icon(
+        onPressed: onPressed,
+        icon: const Icon(Icons.tune),
+        label: Text(label),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: Colors.black,
+          minimumSize: const Size.fromHeight(52),
+        ),
       ),
     );
   }
