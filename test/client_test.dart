@@ -23,13 +23,15 @@ void main() {
   final calls = <MethodCall>[];
   final replies = <String, Object?>{};
   Object? configureError;
+  // Runs inside the mocked native `reset`, before it replies.
+  Future<void> Function()? duringReset;
   final reportedErrors = <FlutterErrorDetails>[];
   final originalOnError = FlutterError.onError;
 
-  setUp(() {
-    calls.clear();
+  setUp(() async {
     replies.clear();
     configureError = null;
+    duringReset = null;
     reportedErrors.clear();
     FlutterError.onError = reportedErrors.add;
     messenger.setMockMethodCallHandler(_channel, (call) async {
@@ -37,8 +39,12 @@ void main() {
       if (call.method == 'configure' && configureError != null) {
         throw configureError!;
       }
+      if (call.method == 'reset') await duringReset?.call();
       return replies[call.method];
     });
+    // The callback is static: drop the one a previous test left behind.
+    await SuprSend.reset();
+    calls.clear();
   });
 
   tearDown(() {
@@ -189,6 +195,108 @@ void main() {
 
       expect(reply, isNull);
       expect(called, isFalse);
+    });
+
+    test('reset still answers a refresh asked for during the logout', () async {
+      await SuprSend.identify('u1',
+          userToken: oldToken,
+          refreshUserToken: (oldUserToken, tokenPayload) async => 'new-token');
+      Object? replyDuringReset;
+      duringReset = () async {
+        replyDuringReset = await callFromNative(
+            'refreshUserToken', {'oldUserToken': oldToken});
+      };
+
+      await SuprSend.reset();
+
+      expect(replyDuringReset, 'new-token');
+      expect(
+          await callFromNative('refreshUserToken', {'oldUserToken': oldToken}),
+          isNull);
+    });
+
+    test('reset keeps the callback of an identify that started meanwhile',
+        () async {
+      await SuprSend.identify('u1',
+          refreshUserToken: (oldUserToken, tokenPayload) async => 'token-u1');
+
+      final reset = SuprSend.reset();
+      await SuprSend.identify('u2',
+          refreshUserToken: (oldUserToken, tokenPayload) async => 'token-u2');
+      await reset;
+
+      expect(
+          await callFromNative('refreshUserToken', {'oldUserToken': oldToken}),
+          'token-u2');
+    });
+
+    test('identifying the same user again without a callback keeps it',
+        () async {
+      var refreshes = 0;
+      await SuprSend.identify('u1', userToken: oldToken,
+          refreshUserToken: (oldUserToken, tokenPayload) async {
+        refreshes++;
+        return 'new-token';
+      });
+      await SuprSend.identify('u1', userToken: 'newer-token');
+
+      final reply =
+          await callFromNative('refreshUserToken', {'oldUserToken': oldToken});
+
+      expect(reply, 'new-token');
+      expect(refreshes, 1);
+      // Native is told no callback came with this call, so it keeps its own.
+      expect((calls.last.arguments as Map)['hasRefreshUserToken'], isFalse);
+    });
+
+    test('a new callback replaces the earlier one', () async {
+      await SuprSend.identify('u1',
+          userToken: oldToken,
+          refreshUserToken: (oldUserToken, tokenPayload) async => 'first');
+      await SuprSend.identify('u1',
+          userToken: 'newer-token',
+          refreshUserToken: (oldUserToken, tokenPayload) async => 'second');
+
+      expect(
+          await callFromNative('refreshUserToken', {'oldUserToken': oldToken}),
+          'second');
+    });
+
+    test('an identify that native rejects keeps the callback in use', () async {
+      await SuprSend.identify('u1',
+          refreshUserToken: (oldUserToken, tokenPayload) async => 'token-u1');
+      replies['identify'] = {
+        'status': 'error',
+        'errorType': 'VALIDATION_ERROR',
+        'errorMessage':
+            'User already loggedin, reset current user to login new user',
+      };
+
+      final res = await SuprSend.identify('u2',
+          refreshUserToken: (oldUserToken, tokenPayload) async => 'token-u2');
+
+      expect(res.isSuccess, isFalse);
+      expect(
+          await callFromNative('refreshUserToken', {'oldUserToken': oldToken}),
+          'token-u1');
+    });
+
+    test('an identify that throws keeps the callback in use', () async {
+      await SuprSend.identify('u1',
+          refreshUserToken: (oldUserToken, tokenPayload) async => 'token-u1');
+      messenger.setMockMethodCallHandler(_channel, (call) async {
+        throw PlatformException(code: 'failed');
+      });
+
+      await expectLater(
+          SuprSend.identify('u2',
+              refreshUserToken: (oldUserToken, tokenPayload) async =>
+                  'token-u2'),
+          throwsA(isA<PlatformException>()));
+
+      expect(
+          await callFromNative('refreshUserToken', {'oldUserToken': oldToken}),
+          'token-u1');
     });
   });
 

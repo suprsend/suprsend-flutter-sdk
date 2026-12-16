@@ -40,7 +40,11 @@
   ignored, and the SDK still treats them as "no token".
 - On iOS, the SDK stops waiting for `refreshUserToken` after 30 seconds and
   treats a blank token as no token, like Android.
-- `reset` forgets the `refreshUserToken` callback of the previous user.
+- `reset` forgets the `refreshUserToken` callback of the previous user, once
+  the logout has finished.
+- `identify` for the user who is already signed in keeps the `refreshUserToken`
+  callback when none is passed, like the native SDKs. It used to drop it, so
+  the token was no longer refreshed after a token update.
 - `user.addPush` and `user.removePush` pick the platform with
   `defaultTargetPlatform` instead of `dart:io`, so the package no longer
   imports `dart:io`.

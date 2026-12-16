@@ -81,21 +81,42 @@ class SuprSend {
   /// - [tenantId]: the active tenant, for workspaces with several tenants. It
   ///   must match `scope.tenant_id` in [userToken].
   /// - [refreshUserToken]: called when [userToken] expires, to get a new one.
+  ///   Identifying the signed-in user again without it (to update [userToken],
+  ///   for example) keeps the callback already set.
   static Future<SSResponse> identify(
     String distinctId, {
     String? userToken,
     String? tenantId,
     SSRefreshUserTokenCallback? refreshUserToken,
   }) async {
-    _refreshUserToken = refreshUserToken;
-    if (refreshUserToken != null) _ensureHandlerRegistered();
-    final result = await _channel.invokeMethod<dynamic>('identify', {
-      'distinctId': distinctId,
-      'userToken': userToken,
-      'tenantId': tenantId,
-      'hasRefreshUserToken': refreshUserToken != null,
-    });
-    return SSResponse.fromMap(result as Map<dynamic, dynamic>?);
+    // Like the native SDKs, no callback keeps the one already set. When this
+    // call starts a new session they drop theirs and never ask for it, so a
+    // callback left here is not called.
+    final previous = _refreshUserToken;
+    if (refreshUserToken != null) {
+      _refreshUserToken = refreshUserToken;
+      _ensureHandlerRegistered();
+    }
+    var accepted = false;
+    try {
+      final result = await _channel.invokeMethod<dynamic>('identify', {
+        'distinctId': distinctId,
+        'userToken': userToken,
+        'tenantId': tenantId,
+        'hasRefreshUserToken': refreshUserToken != null,
+      });
+      final response = SSResponse.fromMap(result as Map<dynamic, dynamic>?);
+      accepted = response.isSuccess;
+      return response;
+    } finally {
+      // Native didn't take this callback (another user is signed in, or the
+      // new session failed), so the one in use before stays.
+      if (!accepted &&
+          refreshUserToken != null &&
+          identical(_refreshUserToken, refreshUserToken)) {
+        _refreshUserToken = previous;
+      }
+    }
   }
 
   static void _ensureHandlerRegistered() {
@@ -179,10 +200,14 @@ class SuprSend {
   /// token is removed from the user first. Wait for it to finish before
   /// identifying the next user.
   static Future<SSResponse> reset({bool unsubscribePush = true}) async {
-    _refreshUserToken = null;
+    // Forgotten only after the native logout: removing the push token may
+    // first need a new user token from the callback.
+    final callback = _refreshUserToken;
     final result = await _channel.invokeMethod<dynamic>('reset', {
       'unsubscribePush': unsubscribePush,
     });
+    // Unless an identify that started meanwhile has set its own.
+    if (identical(_refreshUserToken, callback)) _refreshUserToken = null;
     return SSResponse.fromMap(result as Map<dynamic, dynamic>?);
   }
 

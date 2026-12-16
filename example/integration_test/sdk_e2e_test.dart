@@ -7,6 +7,7 @@
 // - E2E_DISTINCT_ID: user to test with (default: a fresh flutter-e2e-* id).
 // - E2E_IOS_SPM=true: the iOS build has the SwiftPM feature set (preferences,
 //   clearing the tenant, pushTokenAction).
+// - E2E_INVALID_TENANT: a tenant id that doesn't exist (default: asdf).
 //
 // Every step prints one line: E2E|platform|group|step|status|statusCode|
 // errorType|errorMessage|ms. Steps with a known outcome are asserted; the rest
@@ -23,7 +24,8 @@ import 'package:integration_test/integration_test.dart';
 import 'package:suprsend_flutter_sdk/suprsend_flutter_sdk.dart';
 
 const _validTenant = 't-1';
-const _invalidTenant = 'asdf';
+const _invalidTenant =
+    String.fromEnvironment('E2E_INVALID_TENANT', defaultValue: 'asdf');
 const _iosSpm = bool.fromEnvironment('E2E_IOS_SPM');
 
 final String _platform = defaultTargetPlatform.name;
@@ -214,7 +216,7 @@ void main() {
             'e2e_event', {'k': 1}, const TrackOptions(tenantId: _validTenant)),
         success: true);
     await _step(
-        'tenant asdf option',
+        'tenant $_invalidTenant option',
         () => SuprSend.track('e2e_event', {'k': 1},
             const TrackOptions(tenantId: _invalidTenant)));
     await _step('empty name', () => SuprSend.track(''),
@@ -593,9 +595,9 @@ void main() {
     await _freshSession(tenantId: _validTenant);
     await preferenceSuite(_validTenant);
 
-    _group = 'prefs-asdf';
+    _group = 'prefs-$_invalidTenant';
     await SuprSend.reset();
-    await _step('identify(tenant=asdf)',
+    await _step('identify(tenant=$_invalidTenant)',
         () => SuprSend.identify(_distinctId, tenantId: _invalidTenant));
     await preferenceSuite(_invalidTenant);
   }, timeout: const Timeout(Duration(minutes: 10)));
@@ -617,8 +619,9 @@ void main() {
     await where('t-1');
     await _step('to t-1 again', () => SuprSend.changeTenant(_validTenant),
         success: true);
-    await _step('to asdf (none)', () => SuprSend.changeTenant(_invalidTenant));
-    await where('asdf');
+    await _step('to $_invalidTenant (none)',
+        () => SuprSend.changeTenant(_invalidTenant));
+    await where(_invalidTenant);
     await _step('clear with null', () => SuprSend.changeTenant(null),
         success: _fullFeatures,
         errorType: _fullFeatures ? null : 'UNSUPPORTED_ACTION');
@@ -647,17 +650,17 @@ void main() {
         errorType: _fullFeatures ? null : 'UNSUPPORTED_ACTION');
     await where('move default');
     await _step(
-        'to asdf (copy)',
+        'to $_invalidTenant (copy)',
         () => SuprSend.changeTenant(_invalidTenant,
             pushTokenAction: PushTokenAction.copy),
         errorType: _fullFeatures ? null : 'UNSUPPORTED_ACTION');
-    await where('copy asdf (expected rollback)');
+    await where('copy $_invalidTenant (expected rollback)');
     await _step(
-        'to asdf (move)',
+        'to $_invalidTenant (move)',
         () => SuprSend.changeTenant(_invalidTenant,
             pushTokenAction: PushTokenAction.move),
         errorType: _fullFeatures ? null : 'UNSUPPORTED_ACTION');
-    await where('move asdf (expected rollback)');
+    await where('move $_invalidTenant (expected rollback)');
   }, timeout: const Timeout(Duration(minutes: 6)));
 
   testWidgets('8 identify with tenants', (tester) async {
