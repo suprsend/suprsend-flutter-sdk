@@ -194,7 +194,7 @@ target 'NotificationService' do
   use_frameworks!
   # Unpinned resolves 2.0.0 from CocoaPods trunk (read-only). To use a newer
   # release, pin a tag and use the same line in the Runner target:
-  # pod 'SuprSendSwift', :git => 'https://github.com/suprsend/suprsend-swift-sdk.git', :tag => 'v2.1.2'
+  # pod 'SuprSendSwift', :git => 'https://github.com/suprsend/suprsend-swift-sdk.git', :tag => '2.2.0'
   pod 'SuprSendSwift'
 end
 ```
@@ -223,7 +223,7 @@ end
 
 1. In Xcode, open **File > Add Package Dependencies…** and enter
    `https://github.com/suprsend/suprsend-swift-sdk`. Keep **Up to Next Major
-   Version**, starting from `2.1.2`.
+   Version**, starting from `2.2.0`.
 2. In the products dialog, add **SuprSendSwift** to your `NotificationService`
    target and nothing to `Runner`, which gets the SDK through the plugin.
 

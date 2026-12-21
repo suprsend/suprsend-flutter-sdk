@@ -1,6 +1,51 @@
 # Changelog
 
-## 3.1.0
+## 4.0.0
+
+This version has breaking changes. Refer the
+[migration guide](doc/MIGRATION_FROM_V3.md) to upgrade from v3.
+
+### Breaking changes
+
+Android now uses the native SDK 3.1.0, and iOS can build with Swift Package
+Manager. No method was removed or renamed, but these behave differently than
+in 3.0.0:
+
+- **Call `SuprSend.identify` on every app launch.** On Android the SDK used to
+  restore the signed-in user from the previous launch. It no longer does, which
+  matches iOS. If your app calls `identify` only at login, then after a restart
+  `isIdentified()` is `false`, other calls return a `VALIDATION_ERROR` ("User
+  isn't authenticated") and the push token isn't attached. Call `identify` at
+  startup when a user is signed in. A failed `identify` is not retried by later
+  calls, so check its response.
+- **`await` calls whose order matters.** On Android, calls used to run one at a
+  time, in the order they were made. They now run in parallel, as on iOS. Wait
+  for `identify` before calls that need the user, and for `reset` before the
+  next `identify`.
+- **`SuprSend('')` throws an `ArgumentError`** for an empty or blank public key.
+  On Android it used to fail later with an uncaught `PlatformException`, and on
+  iOS it was accepted.
+- **On Android, `user.addPush` only sends the token you pass.** It no longer
+  saves that token as this device's token, and before `identify` it returns an
+  error instead of sending the token later. The SDK attaches this device's FCM
+  token at `identify` by itself, so most apps can remove the call.
+- **iOS apps that build with Swift Package Manager and have a Notification
+  Service Extension must move the extension to the Swift package.** The plugin
+  now supports SwiftPM, so Flutter 3.44+ (or 3.24+ with SwiftPM turned on) uses
+  it instead of CocoaPods. An extension that still gets `pod 'SuprSendSwift'`
+  fails to link. See [iOS package managers](#ios-package-managers).
+- **On Android, Firebase Messaging `23.0.6` or newer is used.** If your app pins
+  an older `firebase-messaging`, raise it.
+
+These type changes need no action in most apps:
+
+- `SSRefreshUserTokenCallback` returns `Future<String?>` instead of
+  `Future<String>`. Callbacks that return `Future<String>` still work. Code that
+  calls a value of this type itself has to handle `null`.
+- `user.set`, `setOnce`, `increment`, `append`, `remove` and `unset` take an
+  `Object` as their first parameter. Existing calls with a map or a list compile
+  unchanged. A class that implements or extends `SuprSendUser`, such as a test
+  fake, has to be updated.
 
 ### Added
 
@@ -14,25 +59,23 @@
   an `SSResponse`. On iOS, `copy` and `move` need Swift Package Manager.
 - `SuprSend.changeTenant(null)` (or `''`) clears the active tenant, so later
   calls use the default tenant. On iOS this needs Swift Package Manager with
-  SuprSendSwift 2.1.3+; with CocoaPods it returns an `UNSUPPORTED_ACTION` error.
+  SuprSendSwift 2.2.0+; with CocoaPods it returns an `UNSUPPORTED_ACTION` error.
 - `SuprSend.track` takes an optional `TrackOptions(tenantId: ...)` that attributes
   one event to a tenant.
 - `user.addSlack`, `user.removeSlack`, `user.addMSTeams` and `user.removeMSTeams`.
+- `user.set`, `setOnce`, `increment`, `append` and `remove` also take one key
+  with its value, for example `user.set('name', 'Jane')`. `user.unset` also
+  takes a single key: `user.unset('plan')`. Arguments that fit neither form
+  throw an `ArgumentError`.
 - An iOS privacy manifest (`PrivacyInfo.xcprivacy`) for the plugin, with both
   Swift Package Manager and CocoaPods.
-- API documentation for every public class and method.
+- API documentation for every public class and method, and a guide to
+  [events and user methods](doc/EVENTS_AND_USER_METHODS.md).
 
 ### Changed
 
-- Android now uses the native SDK `com.suprsend:native` `3.0.0`.
-- Call `SuprSend.identify` on every app launch. The Android SDK no longer
-  restores the user between launches, which matches iOS.
-- On Android the SDK attaches this device's FCM token at `identify` by itself.
-  `user.addPush` only sends a request to add the token you pass.
-- On Android, Firebase Messaging `23.0.6` or newer is used.
-- `SuprSend('')` (an empty public key) throws an `ArgumentError`. On Android it
-  used to fail later with an uncaught `PlatformException`, and on iOS it was
-  accepted. If the native SDK fails to configure, the error is reported to
+- Android now uses the native SDK `com.suprsend:native` `3.1.0`.
+- If the native SDK fails to configure, the error is reported to
   `FlutterError.onError` instead of escaping as an unhandled async error.
 - `refreshUserToken` may return `null` when no new token can be fetched.
   Existing callbacks that return `Future<String>` still work. Errors thrown by
@@ -52,14 +95,14 @@
 ### Deprecated
 
 - The `SuprSendUser` constructor. Use `SuprSend.user`; the constructor will be
-  removed in 4.0.0.
+  removed in 5.0.0.
 
 ### iOS package managers
 
 - Added Swift Package Manager support for iOS. Flutter uses it by default from
   3.44, and from 3.24 when SwiftPM is turned on. CocoaPods is still supported,
   so apps on any supported Flutter version build without changes.
-- With SwiftPM, the plugin depends on `suprsend-swift-sdk` `2.1.3`+. With
+- With SwiftPM, the plugin depends on `suprsend-swift-sdk` `2.2.0`+. With
   CocoaPods it still resolves `SuprSendSwift` from CocoaPods trunk, which is now
   read-only and stops at `2.0.0`. To get newer native fixes, pin a tag in your
   Podfile (see [iOS installation](README.md#ios)).
