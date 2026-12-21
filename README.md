@@ -15,7 +15,7 @@ This SDK is used to integrate SuprSend features like Mobile Push and Preferences
 | This page | Installation, creating the client, authenticating users, tenants and responses. |
 | [Events and User methods](doc/EVENTS_AND_USER_METHODS.md) | `track`, user channels (email, SMS, WhatsApp, Slack, MS Teams, push) and user properties. |
 | [Preferences](doc/PREFERENCES.md) | Reading and updating notification preferences, digest schedules and category properties. |
-| [Android Push Setup (FCM)](doc/ANDROID_PUSH_SETUP.md) | Firebase setup and the SuprSend messaging service. |
+| [Android Push Setup (FCM)](doc/ANDROID_PUSH_SETUP.md) | Firebase setup, the SuprSend messaging service, and use with the `firebase_messaging` plugin. |
 | [iOS Push Setup (APNs)](doc/IOS_PUSH_SETUP.md) | Capabilities, `AppDelegate` and the Notification Service Extension. |
 | [Migrating from v3](doc/MIGRATION_FROM_V3.md) | Changes between v3 and v4 of this SDK. |
 | [Migrating from v2](doc/MIGRATION_FROM_V2.md) | Changes between v2 and v3 of this SDK. |

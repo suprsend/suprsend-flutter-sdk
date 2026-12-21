@@ -64,6 +64,8 @@ android {
 
 dependencies {
     api 'com.suprsend:native:3.1.0'
+    // Only to compile against RemoteMessage in handlePushMessage. The native SDK brings the library at runtime.
+    compileOnly 'com.google.firebase:firebase-messaging:23.0.6'
 
     testImplementation 'org.jetbrains.kotlin:kotlin-test'
     testImplementation 'org.mockito:mockito-core:5.0.0'

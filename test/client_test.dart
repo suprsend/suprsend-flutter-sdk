@@ -328,6 +328,41 @@ void main() {
     });
   });
 
+  group('push messages', () {
+    test('Android hands a SuprSend push to native as strings', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      replies['handlePushMessage'] = true;
+
+      final shown = await SuprSend.push.handleMessage(
+          {'supr_send_n_pl': '{"id":"n1"}', 'count': 2, 'x': null});
+
+      expect(shown, isTrue);
+      expect(calls.single.method, 'handlePushMessage');
+      expect(calls.single.arguments, {
+        'data': {'supr_send_n_pl': '{"id":"n1"}', 'count': '2'}
+      });
+    });
+
+    test('a push that is not from SuprSend is not sent to native', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      expect(await SuprSend.push.handleMessage({'title': 'other'}), isFalse);
+      expect(calls, isEmpty);
+    });
+
+    test('iOS does nothing', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      expect(
+          await SuprSend.push.handleMessage({'supr_send_n_pl': '{}'}), isFalse);
+      expect(calls, isEmpty);
+    });
+
+    test('isSuprSendMessage recognises Android and iOS pushes', () {
+      expect(SuprSend.push.isSuprSendMessage({'supr_send_n_pl': '{}'}), isTrue);
+      expect(SuprSend.push.isSuprSendMessage({'via_suprsend': true}), isTrue);
+      expect(SuprSend.push.isSuprSendMessage({'title': 'other'}), isFalse);
+    });
+  });
+
   group('push tokens', () {
     test('iOS uses the APNs methods', () async {
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;

@@ -21,4 +21,5 @@ export 'src/preference_models.dart';
 export 'src/preferences.dart' show SuprSendPreferences;
 export 'src/ss_response.dart';
 export 'src/suprsend_client.dart';
+export 'src/suprsend_push.dart' show SuprSendPush;
 export 'src/suprsend_user.dart' show SuprSendUser;

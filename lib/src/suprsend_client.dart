@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'emitter.dart';
 import 'options.dart';
 import 'ss_response.dart';
+import 'suprsend_push.dart';
 import 'suprsend_user.dart';
 import 'version.dart';
 
@@ -24,7 +25,7 @@ typedef SSRefreshUserTokenCallback = Future<String?> Function(
 ///
 /// Configure it once in `main` with `SuprSend('YOUR_PUBLIC_KEY')`, then call
 /// [identify] after login and on every app launch. Everything else is static:
-/// [track], [changeTenant], [reset], [user] and [emitter].
+/// [track], [changeTenant], [reset], [user], [push] and [emitter].
 class SuprSend {
   SuprSend._();
 
@@ -32,6 +33,9 @@ class SuprSend {
 
   /// The identified user: properties, channels, push tokens and preferences.
   static final SuprSendUser user = createUser(_channel);
+
+  /// Push messages received in Dart, from the `firebase_messaging` plugin.
+  static final SuprSendPush push = createPush(_channel);
 
   /// Preference events (`preferencesUpdated`, `preferencesError`).
   static final SSEmitter emitter = createEmitter(_ensureHandlerRegistered);

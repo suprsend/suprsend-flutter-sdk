@@ -66,6 +66,10 @@ These type changes need no action in most apps:
   one event to a tenant.
 - `user.setLocation(UserLocation(...))` sends the user's location for the
   active tenant, with an optional `LocationPermission` and precision.
+- `SuprSend.push.handleMessage(message.data)` shows and tracks a SuprSend push
+  that an Android app received in Dart with the `firebase_messaging` plugin, and
+  `SuprSend.push.isSuprSendMessage` tells whether a message is from SuprSend.
+  See [Android push setup](doc/ANDROID_PUSH_SETUP.md#use-the-firebase_messaging-plugin).
 - `user.addSlack`, `user.removeSlack`, `user.addMSTeams` and `user.removeMSTeams`.
 - `user.set`, `setOnce`, `increment`, `append` and `remove` also take one key
   with its value, for example `user.set('name', 'Jane')`. `user.unset` also

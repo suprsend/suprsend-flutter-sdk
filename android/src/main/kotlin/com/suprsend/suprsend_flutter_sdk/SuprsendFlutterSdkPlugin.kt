@@ -14,6 +14,7 @@ import app.suprsend.base.ResponseCallback
 import app.suprsend.log.LogLevel
 import app.suprsend.model.ApiResponse
 import app.suprsend.model.ResponseError
+import app.suprsend.notification.SSNotificationHelper
 import app.suprsend.user.LocationPermission
 import app.suprsend.user.UserLocation
 import app.suprsend.user.preference.CategoriesAPIResponse
@@ -28,6 +29,7 @@ import app.suprsend.user.preference.PropertyValue
 import app.suprsend.user.preference.UpdateCategoryDigestSchedulePayload
 import app.suprsend.user.preference.UpdateCategoryPropertyPayload
 import app.suprsend.user.preference.WeekDay
+import com.google.firebase.messaging.RemoteMessage
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -49,6 +51,9 @@ class SuprsendFlutterSdkPlugin : FlutterPlugin, MethodCallHandler {
   companion object {
     // Max time to wait for the Dart refreshUserToken callback to return a token.
     private const val REFRESH_TOKEN_TIMEOUT_MILLIS = 30_000L
+
+    // Key of the SuprSend notification payload in FCM data.
+    private const val PUSH_PAYLOAD_KEY = "supr_send_n_pl"
   }
 
   override fun onAttachedToEngine(@NonNull binding: FlutterPlugin.FlutterPluginBinding) {
@@ -115,6 +120,8 @@ class SuprsendFlutterSdkPlugin : FlutterPlugin, MethodCallHandler {
       "setAndroidFcmPush" -> respond(result) { user.addFcmPush(call.argument<String>("token") ?: "", it) }
       "removeAndroidFcmPush" -> respond(result) { user.removeFcmPush(call.argument<String>("token") ?: "", it) }
 
+      "handlePushMessage" -> handlePushMessage(call, result)
+
       "getPreferences",
       "getCategories",
       "getCategory",
@@ -148,6 +155,25 @@ class SuprsendFlutterSdkPlugin : FlutterPlugin, MethodCallHandler {
     },
     precision = call.argument<String>("precision"),
   )
+
+  // For apps that receive FCM messages in Dart (firebase_messaging) instead of SSFirebaseMessagingService.
+  // Goes through showFCMNotification, as the service does: it sets the SDK up first, which a background
+  // isolate started for a push needs, then shows the notification and tracks it as delivered.
+  private fun handlePushMessage(call: MethodCall, result: Result) {
+    val data = call.argument<Map<String, String>>("data").orEmpty()
+    if (!data.containsKey(PUSH_PAYLOAD_KEY)) {
+      result.success(false)
+      return
+    }
+    try {
+      // The builder needs a recipient; it isn't used for a message that is only read.
+      val message = RemoteMessage.Builder("suprsend").setData(data).build()
+      SSNotificationHelper.showFCMNotification(context, message)
+      result.success(true)
+    } catch (e: Exception) {
+      result.error("push_error", e.message ?: e.javaClass.simpleName, null)
+    }
+  }
 
   private fun configure(call: MethodCall, result: Result) {
     val publicKey = call.argument<String>("publicKey")
