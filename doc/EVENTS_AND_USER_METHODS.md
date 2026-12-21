@@ -158,8 +158,6 @@ await SuprSend.user.increment({'login_count': 1, 'order_count': 1});
 await SuprSend.user.increment('wallet_balance', -2.5);
 ```
 
-On iOS with CocoaPods (SuprSendSwift 2.0.0), values are rounded to about 7 significant digits, so `123456789` is sent as `123456790`. Android, and iOS with Swift Package Manager, send them unchanged.
-
 #### Append
 
 Adds a value to a list property.
@@ -230,8 +228,6 @@ await SuprSend.user.setLocation(UserLocation(
 | precision        | The location precision the user granted, as the OS reports it: `fine` or `coarse` on Android, `fullAccuracy` or `reducedAccuracy` on iOS. Sent as passed, with no checks. Left out of the request when not passed. |
 
 A `lat`, `lng` or `accuracyMeters` that is out of range returns a `VALIDATION_ERROR` and nothing is sent.
-
-On iOS this needs Swift Package Manager (SuprSendSwift 2.2.0+). With CocoaPods it returns an `UNSUPPORTED_ACTION` error.
 
 > **Warning**
 >

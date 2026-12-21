@@ -31,12 +31,6 @@ let package = Package(
             resources: [
                 // The plugin's own privacy manifest; SuprSendSwift ships its own.
                 .process("PrivacyInfo.xcprivacy")
-            ],
-            swiftSettings: [
-                // SwiftPM always resolves SuprSendSwift 2.2.0+, so the plugin enables the
-                // features CocoaPods' 2.0.0 lacks (preferences, changeTenant's pushTokenAction).
-                // The podspec doesn't define it.
-                .define("SUPRSEND_SPM")
             ]
         )
     ]

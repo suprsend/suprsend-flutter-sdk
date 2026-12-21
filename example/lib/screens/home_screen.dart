@@ -220,9 +220,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           () => SuprSend.user.setTimezone('Asia/Kolkata')),
                       _section('LOCATION'),
                       // Asks for the location permission and sends the
-                      // device's location. On iOS setLocation needs Swift
-                      // Package Manager; this example builds iOS with
-                      // CocoaPods, so there it shows UNSUPPORTED_ACTION.
+                      // device's location.
                       _action('Set location', _setLocation),
                       _section('EVENTS'),
                       _action(

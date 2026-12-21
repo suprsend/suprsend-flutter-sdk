@@ -15,8 +15,7 @@ SUPRSEND_PUBLIC_KEY=your-public-key
 **Home → Notification preferences** loads the user's preferences with
 `SuprSend.user.preferences`, lets you toggle categories, channels and overall
 channel preferences, and re-renders when `SuprSend.emitter` reports the server's
-result. On iOS this example builds with CocoaPods, so the screen shows an
-`UNSUPPORTED_ACTION` error there; preferences on iOS need Swift Package Manager.
+result.
 
 ## Location
 
@@ -26,10 +25,6 @@ location with the `geolocator` package
 sends it with `SuprSend.user.setLocation`, together with the permission state
 and the precision the user granted. The SDK doesn't read the location or ask for
 the permission itself.
-
-On iOS this example builds with CocoaPods, so after the permission prompt the
-button shows an `UNSUPPORTED_ACTION` error; `setLocation` on iOS needs Swift
-Package Manager.
 
 ## iOS push notifications (APNs)
 
@@ -71,8 +66,9 @@ full details.
 
 ### Swift Package Manager vs CocoaPods
 
-This example builds its iOS dependencies with **CocoaPods**, and its Notification
-Service Extension gets `SuprSendSwift` from the Podfile. Flutter 3.44+ uses
+This example builds its iOS dependencies with **CocoaPods**. Its `ios/Podfile`
+gets `SuprSendSwift` 2.2.0 from GitHub for the app and for the Notification
+Service Extension. Flutter 3.44+ uses
 Swift Package Manager by default. To run the example as-is on those versions,
 turn SwiftPM off for your machine first. (The per-project `pubspec.yaml` switch
 isn't used because this repo's pinned Flutter 3.19.6 rejects it.)
@@ -86,7 +82,8 @@ To try the example with SwiftPM instead:
 1. Clone the repo into a folder named `suprsend_flutter_sdk`. Flutter's
    SwiftPM integration for plugin examples needs the repo folder name to match
    the plugin name.
-2. Move the extension to the Swift package, as described in Step 5 of the
+2. Remove both `pod 'SuprSendSwift'` lines from `ios/Podfile` and move the
+   extension to the Swift package, as described in Step 5 of the
    [iOS push setup](../doc/IOS_PUSH_SETUP.md).
 
 Don't commit the resulting `Runner.xcodeproj` changes.

@@ -2,11 +2,8 @@ import Flutter
 import UIKit
 import SuprSendSwift
 
-// Two native SDK versions build this file:
-// - Swift Package Manager (Package.swift) resolves SuprSendSwift 2.2.0+ and defines SUPRSEND_SPM:
-//   preferences, preference events and changeTenant's pushTokenAction are available.
-// - CocoaPods (the podspec) resolves SuprSendSwift 2.0.0, the newest on the read-only trunk: those
-//   features reply UNSUPPORTED_ACTION. The non-SPM code must compile against 2.0.0 and 2.1.x.
+// Needs SuprSendSwift 2.2.0+. Swift Package Manager (Package.swift) resolves it by itself; with
+// CocoaPods the app's Podfile supplies it from the GitHub tag (see the podspec).
 public class SuprsendFlutterSdkPlugin: NSObject, FlutterPlugin {
   // Kept so the native SDK can call back into Dart (e.g. refreshUserToken, preference events).
   private var channel: FlutterMethodChannel?
@@ -14,27 +11,21 @@ public class SuprsendFlutterSdkPlugin: NSObject, FlutterPlugin {
   // Max time to wait for the Dart refreshUserToken callback to return a token (same as Android).
   private static let refreshTokenTimeout: TimeInterval = 30
 
-  #if SUPRSEND_SPM
   private var emitterListeners: [Emitter.Listener] = []
-  #endif
 
   public static func register(with registrar: FlutterPluginRegistrar) {
     let channel = FlutterMethodChannel(name: "suprsend_flutter_sdk", binaryMessenger: registrar.messenger())
     let instance = SuprsendFlutterSdkPlugin()
     instance.channel = channel
     registrar.addMethodCallDelegate(instance, channel: channel)
-    #if SUPRSEND_SPM
     instance.listenForPreferenceEvents()
-    #endif
   }
 
-  #if SUPRSEND_SPM
   public func detachFromEngine(for registrar: FlutterPluginRegistrar) {
     let emitter = SuprSendClient.shared.emitter
     emitterListeners.forEach { emitter.off($0) }
     emitterListeners.removeAll()
   }
-  #endif
 
   public func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
     let args = call.arguments as? [String: Any] ?? [:]
@@ -80,34 +71,11 @@ public class SuprsendFlutterSdkPlugin: NSObject, FlutterPlugin {
       // A null tenant from Dart arrives as "": "clear the tenant".
       let tenantId = args["tenantId"] as? String ?? ""
       let action = args["pushTokenAction"] as? String ?? "none"
-      #if SUPRSEND_SPM
       let pushTokenAction: PushTokenAction = action == "copy" ? .copy : (action == "move" ? .move : .none)
       Task {
         // SuprSendSwift 2.2.0+ clears the tenant for "".
         self.reply(result, await client.changeTenant(tenantId: tenantId, pushTokenAction: pushTokenAction))
       }
-      #else
-      guard action == "none" else {
-        self.replyUnsupported(result, "pushTokenAction on iOS needs Swift Package Manager (SuprSendSwift 2.1+)")
-        return
-      }
-      // SuprSendSwift 2.0.0 would save "" as the tenant instead of clearing it.
-      guard !tenantId.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-        self.replyUnsupported(result, "Clearing the tenant on iOS needs Swift Package Manager (SuprSendSwift 2.2.0+)")
-        return
-      }
-      Task {
-        // SuprSendSwift 2.0.0 (newest on CocoaPods trunk) has a synchronous
-        // `changeTenant(tenantId:)` that returns nothing; 2.1.0+ (a Podfile pin)
-        // is async and returns an APIResponse. Reply with it when there is one.
-        let response: Any = await client.changeTenant(tenantId: tenantId)
-        if let response = response as? APIResponse {
-          self.reply(result, response)
-        } else {
-          self.replySuccess(result)
-        }
-      }
-      #endif
 
     case "isIdentified":
       let check = args["checkUserToken"] as? Bool ?? false
@@ -141,13 +109,8 @@ public class SuprsendFlutterSdkPlugin: NSObject, FlutterPlugin {
     case "setOnce":
       Task { self.reply(result, await user.setOnce(properties: self.requireProps(args))) }
     case "increment":
-      #if SUPRSEND_SPM
       // SuprSendSwift 2.2.0+ takes any number and sends it at full precision.
       Task { self.reply(result, await user.increment(properties: self.doubleProps(args))) }
-      #else
-      // SuprSendSwift 2.0.0 takes only Float, which keeps about 7 significant digits.
-      Task { self.reply(result, await user.increment(properties: self.floatProps(args))) }
-      #endif
     case "append":
       Task { self.reply(result, await user.append(properties: self.requireProps(args))) }
     case "remove":
@@ -193,7 +156,6 @@ public class SuprsendFlutterSdkPlugin: NSObject, FlutterPlugin {
       Task { self.reply(result, await user.removeiOSPush(token)) }
 
     case "setLocation":
-      #if SUPRSEND_SPM
       // A missing number becomes NaN, which the native SDK rejects with a validation error.
       let lat = (args["lat"] as? NSNumber)?.doubleValue ?? .nan
       let lng = (args["lng"] as? NSNumber)?.doubleValue ?? .nan
@@ -207,9 +169,6 @@ public class SuprsendFlutterSdkPlugin: NSObject, FlutterPlugin {
           lat: lat, lng: lng, accuracyMeters: accuracyMeters,
           recordedAt: recordedAt, permission: permission, precision: precision))
       }
-      #else
-      self.replyUnsupported(result, "setLocation on iOS needs Swift Package Manager (SuprSendSwift 2.2.0+)")
-      #endif
 
     case "getPreferences",
          "getCategories",
@@ -220,11 +179,7 @@ public class SuprsendFlutterSdkPlugin: NSObject, FlutterPlugin {
          "updateOverallChannelPreference",
          "updateDigestScheduleInCategory",
          "updatePropertiesInCategory":
-      #if SUPRSEND_SPM
       self.handlePreferences(call.method, args, result)
-      #else
-      self.replyUnsupported(result, "Preferences on iOS need Swift Package Manager (SuprSendSwift 2.1+)")
-      #endif
 
     default:
       result(FlutterMethodNotImplemented)
@@ -271,7 +226,6 @@ public class SuprsendFlutterSdkPlugin: NSObject, FlutterPlugin {
     return out
   }
 
-  #if SUPRSEND_SPM
   // Double holds Dart ints exactly up to 2^53, and every Dart double.
   private func doubleProps(_ args: [String: Any]) -> [String: Double] {
     var out: [String: Double] = [:]
@@ -295,17 +249,6 @@ public class SuprsendFlutterSdkPlugin: NSObject, FlutterPlugin {
     default: return nil
     }
   }
-  #else
-  private func floatProps(_ args: [String: Any]) -> [String: Float] {
-    var out: [String: Float] = [:]
-    if let map = args["properties"] as? [String: Any] {
-      for (key, val) in map {
-        if let number = val as? NSNumber { out[key] = number.floatValue }
-      }
-    }
-    return out
-  }
-  #endif
 
   private func reply(_ result: @escaping FlutterResult, _ response: APIResponse) {
     let dict = responseDict(response.status, response.statusCode, response.error)
@@ -322,19 +265,12 @@ public class SuprsendFlutterSdkPlugin: NSObject, FlutterPlugin {
     return dict
   }
 
-  private func replyUnsupported(_ result: @escaping FlutterResult, _ message: String) {
-    DispatchQueue.main.async {
-      result(["status": "error", "errorType": "UNSUPPORTED_ACTION", "errorMessage": message])
-    }
-  }
-
   private func replySuccess(_ result: @escaping FlutterResult) {
     DispatchQueue.main.async { result(["status": "success"]) }
   }
 }
 
-#if SUPRSEND_SPM
-// Preferences, available only with SuprSendSwift 2.2.0+ (Swift Package Manager).
+// Preferences.
 extension SuprsendFlutterSdkPlugin {
   private func listenForPreferenceEvents() {
     let emitter = SuprSendClient.shared.emitter
@@ -502,7 +438,6 @@ extension SuprsendFlutterSdkPlugin {
     return nil
   }
 }
-#endif
 
 // Resumes a continuation once, with whichever of the Dart reply or the timeout comes first.
 private final class OneShotReply: @unchecked Sendable {

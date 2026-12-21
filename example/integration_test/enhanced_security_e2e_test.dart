@@ -29,16 +29,14 @@ import 'package:suprsend_flutter_sdk/suprsend_flutter_sdk.dart';
 
 const _id = String.fromEnvironment('E2E_DISTINCT_ID');
 const _otherId = String.fromEnvironment('E2E_OTHER_ID');
-const _iosSpm = bool.fromEnvironment('E2E_IOS_SPM');
 const _only = String.fromEnvironment('ES_GROUPS');
 
-const _tenant = 't-1';
-const _invalidTenant = 'dfgd';
+const _tenant = String.fromEnvironment('E2E_TENANT', defaultValue: 't-1');
+const _invalidTenant =
+    String.fromEnvironment('E2E_INVALID_TENANT', defaultValue: 'dfgd');
 const _category = 'refund-promotion';
 
 final String _platform = defaultTargetPlatform.name;
-final bool _fullFeatures =
-    defaultTargetPlatform == TargetPlatform.android || _iosSpm;
 
 String _group = '';
 int _diffs = 0;
@@ -141,10 +139,6 @@ Future<void> _where(String label, {bool? ok}) =>
 
 Future<void> _preferences({required String label}) async {
   final prefs = SuprSend.user.preferences;
-  if (!_fullFeatures) {
-    await _step('getPreferences ($label)', prefs.getPreferences, ok: false);
-    return;
-  }
   final loaded =
       await _step('getPreferences ($label)', prefs.getPreferences, ok: true);
   final original = loaded.body?.findCategory(_category)?.preference;
@@ -185,7 +179,7 @@ void main() {
         appVersion: '1.0');
     await SuprSend.enableLogging();
     print('ES|$_platform|setup|config|note|||distinctId=$_id other=$_otherId '
-        'fullFeatures=$_fullFeatures groups=${_only.isEmpty ? 'all' : _only}||');
+        'groups=${_only.isEmpty ? 'all' : _only}||');
   });
 
   tearDownAll(() async {
@@ -290,33 +284,30 @@ void main() {
         ok: true);
     await _step('setTimezone', () => u.setTimezone('Asia/Kolkata'), ok: true);
     await _preferences(label: 'default');
-    if (_fullFeatures) {
-      await _step(
-          'getPreferences(tenantId: $_tenant) with unscoped token',
-          () => SuprSend.user.preferences
-              .getPreferences(const PreferenceArgs(tenantId: _tenant)));
-    }
+    await _step(
+        'getPreferences(tenantId: $_tenant) with unscoped token',
+        () => SuprSend.user.preferences
+            .getPreferences(const PreferenceArgs(tenantId: _tenant)));
 
     await _step('changeTenant($_tenant) out of scope',
         () => SuprSend.changeTenant(_tenant));
     await _where('on $_tenant with unscoped token', ok: false);
     await _step('changeTenant(null) back', () => SuprSend.changeTenant(null));
     await _where('back on default', ok: true);
-    if (_fullFeatures) {
-      await _step(
-          'changeTenant($_tenant, copy) out of scope',
-          () => SuprSend.changeTenant(_tenant,
-              pushTokenAction: PushTokenAction.copy));
-      await _where('after out-of-scope copy');
-      await SuprSend.changeTenant(null);
-      await _step(
-          'changeTenant($_tenant, move) out of scope',
-          () => SuprSend.changeTenant(_tenant,
-              pushTokenAction: PushTokenAction.move));
-      await _where('after out-of-scope move');
-      await SuprSend.changeTenant(null);
-      await _where('back on default after copy/move attempts', ok: true);
-    }
+    await _step(
+        'changeTenant($_tenant, copy) out of scope',
+        () => SuprSend.changeTenant(_tenant,
+            pushTokenAction: PushTokenAction.copy));
+    await _where('after out-of-scope copy');
+    await SuprSend.changeTenant(null);
+    await _step(
+        'changeTenant($_tenant, move) out of scope',
+        () => SuprSend.changeTenant(_tenant,
+            pushTokenAction: PushTokenAction.move));
+    await _where('after out-of-scope move');
+    await SuprSend.changeTenant(null);
+    await _where('back on default after copy/move attempts', ok: true);
+
     await _step('reset', SuprSend.reset, ok: true);
   }, timeout: const Timeout(Duration(minutes: 5)));
 
@@ -373,32 +364,31 @@ void main() {
     await _step('changeTenant(null)', () => SuprSend.changeTenant(null));
     await _where('on null tenant (scope has "default", not null)', ok: false);
     await SuprSend.changeTenant('default');
-    if (_fullFeatures) {
-      await _step(
-          'changeTenant($_tenant, copy)',
-          () => SuprSend.changeTenant(_tenant,
-              pushTokenAction: PushTokenAction.copy),
-          ok: true);
-      await _where('after copy to $_tenant', ok: true);
-      await _step(
-          'changeTenant("default", move)',
-          () => SuprSend.changeTenant('default',
-              pushTokenAction: PushTokenAction.move),
-          ok: true);
-      await _where('after move to "default"', ok: true);
-      await _step(
-          'changeTenant($_invalidTenant, copy) out of scope',
-          () => SuprSend.changeTenant(_invalidTenant,
-              pushTokenAction: PushTokenAction.copy));
-      await _where('after out-of-scope copy');
-      await SuprSend.changeTenant('default');
-      await _step(
-          'changeTenant($_invalidTenant, move) out of scope',
-          () => SuprSend.changeTenant(_invalidTenant,
-              pushTokenAction: PushTokenAction.move));
-      await _where('after out-of-scope move');
-      await SuprSend.changeTenant('default');
-    }
+    await _step(
+        'changeTenant($_tenant, copy)',
+        () => SuprSend.changeTenant(_tenant,
+            pushTokenAction: PushTokenAction.copy),
+        ok: true);
+    await _where('after copy to $_tenant', ok: true);
+    await _step(
+        'changeTenant("default", move)',
+        () => SuprSend.changeTenant('default',
+            pushTokenAction: PushTokenAction.move),
+        ok: true);
+    await _where('after move to "default"', ok: true);
+    await _step(
+        'changeTenant($_invalidTenant, copy) out of scope',
+        () => SuprSend.changeTenant(_invalidTenant,
+            pushTokenAction: PushTokenAction.copy));
+    await _where('after out-of-scope copy');
+    await SuprSend.changeTenant('default');
+    await _step(
+        'changeTenant($_invalidTenant, move) out of scope',
+        () => SuprSend.changeTenant(_invalidTenant,
+            pushTokenAction: PushTokenAction.move));
+    await _where('after out-of-scope move');
+    await SuprSend.changeTenant('default');
+
     await _step('changeTenant($_invalidTenant) out of scope',
         () => SuprSend.changeTenant(_invalidTenant));
     await _where('on $_invalidTenant', ok: false);
@@ -411,11 +401,10 @@ void main() {
     await _step('identify tenant $_invalidTenant with $_invalidTenant token',
         () => SuprSend.identify(_id, tenantId: _invalidTenant, userToken: bad));
     await _where('on $_invalidTenant');
-    if (_fullFeatures) {
-      await _step('getPreferences on $_invalidTenant',
-          SuprSend.user.preferences.getPreferences,
-          ok: false);
-    }
+    await _step('getPreferences on $_invalidTenant',
+        SuprSend.user.preferences.getPreferences,
+        ok: false);
+
     await _step('reset', SuprSend.reset);
   }, timeout: const Timeout(Duration(minutes: 5)));
 

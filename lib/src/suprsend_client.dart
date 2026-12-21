@@ -217,10 +217,6 @@ class SuprSend {
   /// `copy` also attaches it to the new tenant, `move` moves it there. If
   /// attaching fails, the previous tenant is restored and the error is
   /// returned.
-  ///
-  /// On iOS, clearing the tenant needs Swift Package Manager (SuprSendSwift
-  /// 2.2.0+). With CocoaPods, clearing and any [pushTokenAction] other than
-  /// [PushTokenAction.none] return an `UNSUPPORTED_ACTION` error.
   static Future<SSResponse> changeTenant(
     String? tenantId, {
     PushTokenAction pushTokenAction = PushTokenAction.none,

@@ -71,10 +71,7 @@ class SuprSendUser {
   /// Adds to numeric user properties:
   /// `increment('login_count', 1)` or `increment({'login_count': 1})`.
   ///
-  /// Negative values decrement. On iOS with CocoaPods (SuprSendSwift 2.0.0)
-  /// values are rounded to about 7 significant digits, e.g. `123456789` is
-  /// sent as `123456790`. Android and iOS with Swift Package Manager send
-  /// them unchanged.
+  /// Negative values decrement.
   Future<SSResponse> increment(Object keyOrProperties, [num? value]) => _invoke(
       'increment',
       {'properties': _toProperties<num>('increment', keyOrProperties, value)});
@@ -165,9 +162,6 @@ class SuprSendUser {
   ///
   /// A latitude, longitude or accuracy that is out of range returns a
   /// `VALIDATION_ERROR` and nothing is sent.
-  ///
-  /// On iOS this needs Swift Package Manager (SuprSendSwift 2.2.0+); with
-  /// CocoaPods it returns an `UNSUPPORTED_ACTION` error.
   Future<SSResponse> setLocation(UserLocation location) =>
       _invoke('setLocation', {
         'lat': location.lat,

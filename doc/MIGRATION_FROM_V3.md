@@ -20,7 +20,7 @@ dependencies:
 
 On Android, v4 uses Firebase Messaging `23.0.6` or newer (v3 used `22.0.0`). If your app pins an older `firebase-messaging` in `android/app/build.gradle`, raise it.
 
-On iOS, read [Swift Package Manager](#swift-package-manager-on-ios) below before you build.
+On iOS, read [Swift Package Manager](#swift-package-manager-on-ios) below before you build. Both CocoaPods and SwiftPM apps have a step there.
 
 <br />
 
@@ -103,16 +103,20 @@ The plugin now supports Swift Package Manager (SwiftPM) as well as CocoaPods, an
 | Flutter 3.24–3.43 with `flutter config --enable-swift-package-manager` | SwiftPM |
 | Flutter below 3.44 by default, or SwiftPM turned off | CocoaPods |
 
-**If your app builds with CocoaPods**, nothing changes. Run `pod install` as usual.
+**If your app builds with CocoaPods**, add one line to `ios/Podfile`. v4 needs `SuprSendSwift` 2.2.0 or newer, and CocoaPods' own registry stops at 2.0.0, so the line gets it from GitHub:
+
+```ruby
+pod 'SuprSendSwift', :git => 'https://github.com/suprsend/suprsend-swift-sdk.git', :tag => '2.2.0'
+```
+
+Put it in the `Runner` target, after `flutter_install_all_ios_pods`. If you have a Notification Service Extension, replace its `pod 'SuprSendSwift'` line with the same line; both targets must use it. Then run `pod install`. Without the line, `pod install` fails with `CocoaPods could not find compatible versions for pod "SuprSendSwift"`.
 
 **If your app builds with SwiftPM**, the v3 plugin still came from CocoaPods, because it had no Swift package. The v4 plugin comes from SwiftPM, so:
 
-- Remove any `pod 'SuprSendSwift'` line from the `Runner` target in `ios/Podfile`.
+- Don't add the line above, and remove any `pod 'SuprSendSwift'` line from the `Runner` target in `ios/Podfile`.
 - If you have a Notification Service Extension that gets `pod 'SuprSendSwift'` from the Podfile, move it to the Swift package. Otherwise the build fails while linking the extension, with errors like `Undefined symbol: SuprSend.SuprSendNotificationService`. Follow Step 5 of the [iOS Push Setup](IOS_PUSH_SETUP.md).
 
 `import SuprSendSwift` works with both package managers, so the code in `AppDelegate.swift` and in the extension doesn't change.
-
-Preferences, `changeTenant`'s `pushTokenAction` and clearing the tenant need SwiftPM on iOS. With CocoaPods they return an `UNSUPPORTED_ACTION` error. See [iOS installation](../README.md#ios).
 
 <br />
 

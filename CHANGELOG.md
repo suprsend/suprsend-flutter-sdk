@@ -29,6 +29,10 @@ in 3.0.0:
   saves that token as this device's token, and before `identify` it returns an
   error instead of sending the token later. The SDK attaches this device's FCM
   token at `identify` by itself, so most apps can remove the call.
+- **iOS apps that build with CocoaPods must add one line to `ios/Podfile`.**
+  The plugin needs `SuprSendSwift` 2.2.0+, which CocoaPods' own registry doesn't
+  have, so the Podfile gets it from GitHub. Without the line `pod install`
+  fails. See [iOS package managers](#ios-package-managers).
 - **iOS apps that build with Swift Package Manager and have a Notification
   Service Extension must move the extension to the Swift package.** The plugin
   now supports SwiftPM, so Flutter 3.44+ (or 3.24+ with SwiftPM turned on) uses
@@ -52,20 +56,16 @@ These type changes need no action in most apps:
 - Preferences: `SuprSend.user.preferences` reads and updates category, channel and
   overall channel preferences, digest schedules and category properties.
   `SuprSend.emitter` delivers `preferencesUpdated` and `preferencesError` events.
-  See [Preferences](doc/PREFERENCES.md). On iOS this needs Swift Package Manager;
-  with CocoaPods the methods return an `UNSUPPORTED_ACTION` error.
+  See [Preferences](doc/PREFERENCES.md).
 - `SuprSend.changeTenant` takes an optional `pushTokenAction` (`copy` / `move`)
   that also attaches this device's push token to the new tenant, and now returns
-  an `SSResponse`. On iOS, `copy` and `move` need Swift Package Manager.
+  an `SSResponse`.
 - `SuprSend.changeTenant(null)` (or `''`) clears the active tenant, so later
-  calls use the default tenant. On iOS this needs Swift Package Manager with
-  SuprSendSwift 2.2.0+; with CocoaPods it returns an `UNSUPPORTED_ACTION` error.
+  calls use the default tenant.
 - `SuprSend.track` takes an optional `TrackOptions(tenantId: ...)` that attributes
   one event to a tenant.
 - `user.setLocation(UserLocation(...))` sends the user's location for the
-  active tenant, with an optional `LocationPermission` and precision. On iOS
-  this needs Swift Package Manager; with CocoaPods it returns an
-  `UNSUPPORTED_ACTION` error.
+  active tenant, with an optional `LocationPermission` and precision.
 - `user.addSlack`, `user.removeSlack`, `user.addMSTeams` and `user.removeMSTeams`.
 - `user.set`, `setOnce`, `increment`, `append` and `remove` also take one key
   with its value, for example `user.set('name', 'Jane')`. `user.unset` also
@@ -104,12 +104,17 @@ These type changes need no action in most apps:
 ### iOS package managers
 
 - Added Swift Package Manager support for iOS. Flutter uses it by default from
-  3.44, and from 3.24 when SwiftPM is turned on. CocoaPods is still supported,
-  so apps on any supported Flutter version build without changes.
-- With SwiftPM, the plugin depends on `suprsend-swift-sdk` `2.2.0`+. With
-  CocoaPods it still resolves `SuprSendSwift` from CocoaPods trunk, which is now
-  read-only and stops at `2.0.0`. To get newer native fixes, pin a tag in your
-  Podfile (see [iOS installation](README.md#ios)).
+  3.44, and from 3.24 when SwiftPM is turned on. CocoaPods is still supported.
+- iOS now uses the native SDK `SuprSendSwift` `2.2.0`+ with both package
+  managers, so every feature works with both. SwiftPM fetches it by itself.
+  With CocoaPods, add this line to the `Runner` target in `ios/Podfile`, and to
+  the Notification Service Extension target if you have one:
+
+  ```ruby
+  pod 'SuprSendSwift', :git => 'https://github.com/suprsend/suprsend-swift-sdk.git', :tag => '2.2.0'
+  ```
+
+  See [iOS installation](README.md#ios).
 - `import SuprSendSwift` in `AppDelegate.swift` and the Notification Service
   Extension works with both package managers.
 - If your app builds with SwiftPM and your Notification Service Extension gets
@@ -117,15 +122,11 @@ These type changes need no action in most apps:
   package. Otherwise linking the extension fails with `Undefined symbol:
   SuprSend.SuprSendNotificationService`. See Step 5 of the
   [iOS push setup](doc/IOS_PUSH_SETUP.md).
-- `changeTenant` on iOS now works with both the synchronous (2.0.0) and async
-  (2.1.0+) native `changeTenant` API. With CocoaPods and a pinned 2.1.x it
-  returns the native error instead of always reporting success, and with
-  CocoaPods an empty tenant returns `UNSUPPORTED_ACTION` instead of being saved
-  as `""`.
-- With SwiftPM, `user.increment` sends values at full precision. It used to
-  round them to a 32-bit `Float` (about 7 significant digits, so `123456789`
-  became `123456790`). With CocoaPods, SuprSendSwift 2.0.0 accepts only `Float`,
-  so values are still rounded.
+- `changeTenant` on iOS returns the native error instead of always reporting
+  success.
+- `user.increment` on iOS sends values at full precision. It used to round them
+  to a 32-bit `Float` (about 7 significant digits, so `123456789` became
+  `123456790`).
 
 ## 3.0.0
 

@@ -13,8 +13,8 @@ PODS:
     - FlutterMacOS
   - suprsend_flutter_sdk (4.0.0):
     - Flutter
-    - SuprSendSwift (~> 2.0)
-  - SuprSendSwift (2.0.0)
+    - SuprSendSwift (~> 2.2)
+  - SuprSendSwift (2.2.0)
 
 DEPENDENCIES:
   - app_links (from `.symlinks/plugins/app_links/ios`)
@@ -24,11 +24,7 @@ DEPENDENCIES:
   - permission_handler_apple (from `.symlinks/plugins/permission_handler_apple/ios`)
   - shared_preferences_foundation (from `.symlinks/plugins/shared_preferences_foundation/darwin`)
   - suprsend_flutter_sdk (from `.symlinks/plugins/suprsend_flutter_sdk/ios`)
-  - SuprSendSwift
-
-SPEC REPOS:
-  trunk:
-    - SuprSendSwift
+  - SuprSendSwift (from `https://github.com/suprsend/suprsend-swift-sdk.git`, tag `2.2.0`)
 
 EXTERNAL SOURCES:
   app_links:
@@ -45,6 +41,14 @@ EXTERNAL SOURCES:
     :path: ".symlinks/plugins/shared_preferences_foundation/darwin"
   suprsend_flutter_sdk:
     :path: ".symlinks/plugins/suprsend_flutter_sdk/ios"
+  SuprSendSwift:
+    :git: https://github.com/suprsend/suprsend-swift-sdk.git
+    :tag: 2.2.0
+
+CHECKOUT OPTIONS:
+  SuprSendSwift:
+    :git: https://github.com/suprsend/suprsend-swift-sdk.git
+    :tag: 2.2.0
 
 SPEC CHECKSUMS:
   app_links: 76b66b60cc809390ca1ad69bfd66b998d2387ac7
@@ -53,9 +57,9 @@ SPEC CHECKSUMS:
   integration_test: 2d03ab552da9a1f408709a6acf3d7ca4cb3cb307
   permission_handler_apple: 92d754bbaa7361d436db2d6c3c1c2a0fdcec462e
   shared_preferences_foundation: 9e1978ff2562383bd5676f64ec4e9aa8fa06a6f7
-  suprsend_flutter_sdk: 6df1c1b2a128aeff69e9d49255dac97014af0ecc
-  SuprSendSwift: 96a1378f5c93fff4de3727557a4851bc4083bea1
+  suprsend_flutter_sdk: 61dab366c88688c222f0aca489c22e0110258833
+  SuprSendSwift: da26dc5986e37f377aa035a3ed4c93a83ef01795
 
-PODFILE CHECKSUM: b8be8685232a7d493e2347bcd36f9c48ff142bf8
+PODFILE CHECKSUM: 59d864eaf9ed7d1e0b8d985bb895cc961c2ff25c
 
 COCOAPODS: 1.16.2
