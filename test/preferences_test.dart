@@ -292,7 +292,7 @@ void main() {
       reply = {
         'status': 'error',
         'errorType': 'UNSUPPORTED_ACTION',
-        'errorMessage': 'needs SPM',
+        'errorMessage': 'not supported',
       };
       final res = await SuprSend.changeTenant('t',
           pushTokenAction: PushTokenAction.copy);

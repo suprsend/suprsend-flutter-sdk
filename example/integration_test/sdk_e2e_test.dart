@@ -20,17 +20,39 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:integration_test/integration_test.dart';
 import 'package:suprsend_flutter_sdk/suprsend_flutter_sdk.dart';
 
-const _validTenant = 't-1';
+const _validTenant = String.fromEnvironment('E2E_TENANT', defaultValue: 't-1');
+// With enhanced security on: sign every session with a token for its tenant.
+const _useToken = bool.fromEnvironment('E2E_USE_TOKEN');
+// Comma-separated group numbers to run (e.g. "3,4,4b"); empty runs all.
+const _groups = String.fromEnvironment('E2E_GROUPS');
+
+bool _skip(String group) =>
+    _groups.isNotEmpty && !_groups.split(',').contains(group);
+
+Future<String?> _sessionToken(String? tenantId) async {
+  if (!_useToken) return null;
+  var uri = Uri.parse(
+      '${(dotenv.env['SUPRSEND_AUTH_TOKEN_URL'] ?? '').replaceAll(RegExp(r'/+$'), '')}'
+      '/authentication-token/${Uri.encodeComponent(_distinctId)}/');
+  if (tenantId != null) {
+    uri = uri.replace(queryParameters: {'tenant_id': tenantId});
+  }
+  final r = await http.get(uri).timeout(const Duration(seconds: 15));
+  if (r.statusCode != 200) {
+    throw StateError('token endpoint answered ${r.statusCode}');
+  }
+  return (json.decode(r.body) as Map<String, dynamic>)['token'] as String;
+}
+
 const _invalidTenant =
     String.fromEnvironment('E2E_INVALID_TENANT', defaultValue: 'asdf');
-const _iosSpm = bool.fromEnvironment('E2E_IOS_SPM');
 
 final String _platform = defaultTargetPlatform.name;
 final bool _isAndroid = defaultTargetPlatform == TargetPlatform.android;
-final bool _fullFeatures = _isAndroid || _iosSpm;
 final String _distinctId =
     const String.fromEnvironment('E2E_DISTINCT_ID').isNotEmpty
         ? const String.fromEnvironment('E2E_DISTINCT_ID')
@@ -49,7 +71,6 @@ Future<R> _step<R extends SSResponse>(
   Future<R> Function() call, {
   bool? success,
   String? errorType,
-  bool gapOnIosPods = false,
 }) async {
   final sw = Stopwatch()..start();
   final R r = await call();
@@ -57,15 +78,6 @@ Future<R> _step<R extends SSResponse>(
   final line = 'E2E|$_platform|$_group|$name|${r.status}|${r.statusCode}|'
       '${r.errorType}|${_clip(r.errorMessage)}|${sw.elapsedMilliseconds}';
   print(line);
-  // SuprSendSwift 2.0.0 (the CocoaPods path) skips some input checks that
-  // Android and SuprSendSwift 2.1+ make. Log those as GAP instead of failing.
-  if (gapOnIosPods &&
-      !_fullFeatures &&
-      success != null &&
-      r.isSuccess != success) {
-    _note('$name GAP', 'expected isSuccess=$success, got ${r.isSuccess}');
-    return r;
-  }
   if (success != null) expect(r.isSuccess, success, reason: line);
   if (errorType != null) expect(r.errorType, errorType, reason: line);
   return r;
@@ -108,8 +120,11 @@ Future<(SSEmitterEvent, PreferenceResponse)?> _nextPreferenceEvent(
 
 Future<void> _freshSession({String? tenantId}) async {
   await SuprSend.reset(unsubscribePush: true);
-  await _step('identify(tenant=$tenantId)',
-      () => SuprSend.identify(_distinctId, tenantId: tenantId),
+  final token = await _sessionToken(tenantId);
+  await _step(
+      'identify(tenant=$tenantId)',
+      () =>
+          SuprSend.identify(_distinctId, tenantId: tenantId, userToken: token),
       success: true);
 }
 
@@ -150,11 +165,11 @@ void main() {
         appName: 'Flutter E2E',
         appVersion: '1.0');
     await SuprSend.enableLogging();
-    print('E2E|$_platform|setup|config|note|||distinctId=$_distinctId '
-        'fullFeatures=$_fullFeatures|');
+    print('E2E|$_platform|setup|config|note|||distinctId=$_distinctId|');
   });
 
   testWidgets('1 before identify', (tester) async {
+    if (_skip('1')) return;
     _group = 'pre-identify';
     await _step('reset (no user)', () => SuprSend.reset(), success: true);
     expect(await SuprSend.isIdentified(), isFalse);
@@ -164,19 +179,20 @@ void main() {
         success: false);
     await _step(
         'getPreferences', () => SuprSend.user.preferences.getPreferences(),
-        success: false, errorType: _fullFeatures ? null : 'UNSUPPORTED_ACTION');
+        success: false);
     await _step('changeTenant(t-1)', () => SuprSend.changeTenant(_validTenant));
     final emptyId = await _step('identify("")', () => SuprSend.identify(''),
-        success: false, gapOnIosPods: true);
+        success: false);
     if (emptyId.isSuccess) await SuprSend.reset();
     final blankId = await _step(
         'identify("   ")', () => SuprSend.identify('   '),
-        success: false, gapOnIosPods: true);
+        success: false);
     if (blankId.isSuccess) await SuprSend.reset();
     expect(await SuprSend.isIdentified(), isFalse);
   }, timeout: timeout);
 
   testWidgets('2 identify and session (default tenant)', (tester) async {
+    if (_skip('2')) return;
     _group = 'session';
     await _freshSession();
     expect(await SuprSend.isIdentified(), isTrue);
@@ -193,6 +209,7 @@ void main() {
   }, timeout: timeout);
 
   testWidgets('3 track', (tester) async {
+    if (_skip('3')) return;
     _group = 'track';
     await _freshSession();
     await _step('plain', () => SuprSend.track('e2e_event'), success: true);
@@ -214,20 +231,20 @@ void main() {
         'tenant t-1 option',
         () => SuprSend.track(
             'e2e_event', {'k': 1}, const TrackOptions(tenantId: _validTenant)),
-        success: true);
+        // A token for the default tenant doesn't cover another tenant.
+        success: _useToken ? null : true);
     await _step(
         'tenant $_invalidTenant option',
         () => SuprSend.track('e2e_event', {'k': 1},
             const TrackOptions(tenantId: _invalidTenant)));
-    await _step('empty name', () => SuprSend.track(''),
-        success: false, gapOnIosPods: true);
-    await _step('blank name', () => SuprSend.track('   '),
-        success: false, gapOnIosPods: true);
+    await _step('empty name', () => SuprSend.track(''), success: false);
+    await _step('blank name', () => SuprSend.track('   '), success: false);
     await _step(r'reserved $ name', () => SuprSend.track(r'$app_launched'));
     await _step('ss_ name', () => SuprSend.track('ss_e2e'));
   }, timeout: timeout);
 
   testWidgets('4 user properties', (tester) async {
+    if (_skip('4')) return;
     _group = 'properties';
     await _freshSession();
     final u = SuprSend.user;
@@ -295,7 +312,48 @@ void main() {
         success: true);
   }, timeout: timeout);
 
+  testWidgets('4b location', (tester) async {
+    if (_skip('4b')) return;
+    _group = 'location';
+    await _freshSession();
+    final u = SuprSend.user;
+    await _step(
+        'setLocation required only',
+        () => u.setLocation(
+            const UserLocation(lat: 12.9716, lng: 77.5946, accuracyMeters: 20)),
+        success: true);
+    await _step(
+        'setLocation all fields',
+        () => u.setLocation(UserLocation(
+            lat: 12.9716,
+            lng: 77.5946,
+            accuracyMeters: 15.5,
+            recordedAt: DateTime.now().subtract(const Duration(minutes: 1)),
+            permission: LocationPermission.whileUsing,
+            precision: _isAndroid ? 'fine' : 'fullAccuracy')),
+        success: true);
+    await _step(
+        'setLocation lat out of range',
+        () => u.setLocation(
+            const UserLocation(lat: 91, lng: 77.5946, accuracyMeters: 20)),
+        success: false,
+        errorType: 'VALIDATION_ERROR');
+    await _step(
+        'setLocation lng out of range',
+        () => u.setLocation(
+            const UserLocation(lat: 12.9716, lng: -181, accuracyMeters: 20)),
+        success: false,
+        errorType: 'VALIDATION_ERROR');
+    await _step(
+        'setLocation negative accuracy',
+        () => u.setLocation(
+            const UserLocation(lat: 12.9716, lng: 77.5946, accuracyMeters: -1)),
+        success: false,
+        errorType: 'VALIDATION_ERROR');
+  }, timeout: timeout);
+
   testWidgets('5 channels', (tester) async {
+    if (_skip('5')) return;
     _group = 'channels';
     await _freshSession();
     final u = SuprSend.user;
@@ -317,8 +375,7 @@ void main() {
         success: false);
     await _step('addPush dummy', () => u.addPush('e2e_dummy_push_token'));
     await _step('removePush dummy', () => u.removePush('e2e_dummy_push_token'));
-    await _step('addPush empty', () => u.addPush(''),
-        success: false, gapOnIosPods: true);
+    await _step('addPush empty', () => u.addPush(''), success: false);
     const slack = {'email': email, 'access_token': 'xoxb-e2e-dummy'};
     await _step('addSlack', () => u.addSlack(slack), success: true);
     await _step('removeSlack', () => u.removeSlack(slack), success: true);
@@ -561,23 +618,7 @@ void main() {
   }
 
   testWidgets('6 preferences per tenant', (tester) async {
-    if (!_fullFeatures) {
-      _group = 'prefs-cocoapods';
-      await _freshSession();
-      for (final call in <String, Future<SSResponse> Function()>{
-        'getPreferences': () => SuprSend.user.preferences.getPreferences(),
-        'getCategories': () => SuprSend.user.preferences.getCategories(),
-        'getCategory': () => SuprSend.user.preferences.getCategory('x'),
-        'getOverallChannelPreferences': () =>
-            SuprSend.user.preferences.getOverallChannelPreferences(),
-        'updateCategoryPreference': () => SuprSend.user.preferences
-            .updateCategoryPreference('x', PreferenceOptions.optIn),
-      }.entries) {
-        await _step(call.key, call.value,
-            success: false, errorType: 'UNSUPPORTED_ACTION');
-      }
-      return;
-    }
+    if (_skip('6')) return;
     _group = 'prefs-before-get';
     await _freshSession();
     await _step(
@@ -603,6 +644,7 @@ void main() {
   }, timeout: const Timeout(Duration(minutes: 10)));
 
   testWidgets('7 changeTenant', (tester) async {
+    if (_skip('7')) return;
     _group = 'changeTenant';
     await _freshSession();
     final prefs = SuprSend.user.preferences;
@@ -623,47 +665,40 @@ void main() {
         () => SuprSend.changeTenant(_invalidTenant));
     await where(_invalidTenant);
     await _step('clear with null', () => SuprSend.changeTenant(null),
-        success: _fullFeatures,
-        errorType: _fullFeatures ? null : 'UNSUPPORTED_ACTION');
+        success: true);
     await where('null');
     await _step('to t-1 then clear with ""', () async {
       await SuprSend.changeTenant(_validTenant);
       return SuprSend.changeTenant('');
-    },
-        success: _fullFeatures,
-        errorType: _fullFeatures ? null : 'UNSUPPORTED_ACTION');
-    await _step('clear with "   "', () => SuprSend.changeTenant('   '),
-        success: _fullFeatures ? null : false);
+    }, success: true);
+    await _step('clear with "   "', () => SuprSend.changeTenant('   '));
 
     await _step(
         'to t-1 (copy)',
         () => SuprSend.changeTenant(_validTenant,
             pushTokenAction: PushTokenAction.copy),
-        success: _fullFeatures,
-        errorType: _fullFeatures ? null : 'UNSUPPORTED_ACTION');
+        success: true);
     await where('copy t-1');
     await _step(
         'to default (move)',
         () =>
             SuprSend.changeTenant(null, pushTokenAction: PushTokenAction.move),
-        success: _fullFeatures,
-        errorType: _fullFeatures ? null : 'UNSUPPORTED_ACTION');
+        success: true);
     await where('move default');
     await _step(
         'to $_invalidTenant (copy)',
         () => SuprSend.changeTenant(_invalidTenant,
-            pushTokenAction: PushTokenAction.copy),
-        errorType: _fullFeatures ? null : 'UNSUPPORTED_ACTION');
+            pushTokenAction: PushTokenAction.copy));
     await where('copy $_invalidTenant (expected rollback)');
     await _step(
         'to $_invalidTenant (move)',
         () => SuprSend.changeTenant(_invalidTenant,
-            pushTokenAction: PushTokenAction.move),
-        errorType: _fullFeatures ? null : 'UNSUPPORTED_ACTION');
+            pushTokenAction: PushTokenAction.move));
     await where('move $_invalidTenant (expected rollback)');
   }, timeout: const Timeout(Duration(minutes: 6)));
 
   testWidgets('8 identify with tenants', (tester) async {
+    if (_skip('8')) return;
     _group = 'identify-tenant';
     for (final tenant in [_validTenant, null, _invalidTenant, '']) {
       await SuprSend.reset();
@@ -681,6 +716,7 @@ void main() {
   }, timeout: timeout);
 
   testWidgets('9 user token and refresh', (tester) async {
+    if (_skip('9')) return;
     _group = 'token';
     final now = _nowSecs();
 
@@ -780,12 +816,13 @@ void main() {
     }, minMs: 25000, maxMs: 39000);
 
     await refreshCase('expires in 5s', (old, payload) async => null,
-        expiresIn: 5, mustRefresh: _fullFeatures, maxMs: 15000);
+        expiresIn: 5, mustRefresh: true, maxMs: 15000);
 
     await SuprSend.reset();
   }, timeout: const Timeout(Duration(minutes: 6)));
 
   testWidgets('10 reset', (tester) async {
+    if (_skip('10')) return;
     _group = 'reset';
     await _freshSession(tenantId: _validTenant);
     await _step('reset(unsubscribePush: false)',

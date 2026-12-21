@@ -22,12 +22,11 @@ tracking, user channels and push notifications.
     'suprsend_flutter_sdk_privacy' => ['suprsend_flutter_sdk/Sources/suprsend_flutter_sdk/PrivacyInfo.xcprivacy']
   }
   s.dependency 'Flutter'
-  # CocoaPods trunk is read-only since 2 Dec 2026 and its newest SuprSendSwift is
-  # 2.0.0, while SwiftPM (Package.swift) resolves the latest 2.x. The plugin's
-  # Swift code must compile against both (e.g. `changeTenant` is sync in 2.0.0,
-  # async from 2.1.0). Apps can pin a newer 2.x in their Podfile with
-  # `pod 'SuprSendSwift', :git => ..., :tag => ...`.
-  s.dependency 'SuprSendSwift', '~> 2.0'
+  # The plugin needs SuprSendSwift 2.2.0+. CocoaPods trunk is read-only and stops
+  # at 2.0.0, so the app's Podfile must supply the pod from the GitHub tag:
+  #   pod 'SuprSendSwift', :git => 'https://github.com/suprsend/suprsend-swift-sdk.git', :tag => '2.2.0'
+  # Without that line `pod install` fails here instead of building an old SDK.
+  s.dependency 'SuprSendSwift', '~> 2.2'
   s.platform = :ios, '15.0'
 
   # Flutter.framework does not contain a i386 slice.

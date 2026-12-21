@@ -192,10 +192,8 @@ run `pod install` from the `ios/` directory:
 # Notification Service Extension: links SuprSendSwift for rich (image/media) notifications.
 target 'NotificationService' do
   use_frameworks!
-  # Unpinned resolves 2.0.0 from CocoaPods trunk (read-only). To use a newer
-  # release, pin a tag and use the same line in the Runner target:
-  # pod 'SuprSendSwift', :git => 'https://github.com/suprsend/suprsend-swift-sdk.git', :tag => '2.2.0'
-  pod 'SuprSendSwift'
+  # The same line as in the Runner target.
+  pod 'SuprSendSwift', :git => 'https://github.com/suprsend/suprsend-swift-sdk.git', :tag => '2.2.0'
 end
 ```
 

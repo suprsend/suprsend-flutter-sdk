@@ -99,6 +99,45 @@ void main() {
       ]);
     });
 
+    test('setLocation sends the location', () async {
+      final recordedAt = DateTime.utc(2026, 12, 21, 10, 30);
+      await SuprSend.user.setLocation(UserLocation(
+        lat: 12.9716,
+        lng: 77.5946,
+        accuracyMeters: 20,
+        recordedAt: recordedAt,
+        permission: LocationPermission.whileUsing,
+        precision: 'fine',
+      ));
+      await SuprSend.user.setLocation(
+          const UserLocation(lat: -33.86, lng: 151.21, accuracyMeters: 0));
+
+      expect(calls.map((c) => [c.method, c.arguments]).toList(), [
+        [
+          'setLocation',
+          {
+            'lat': 12.9716,
+            'lng': 77.5946,
+            'accuracyMeters': 20.0,
+            'recordedAt': recordedAt.millisecondsSinceEpoch,
+            'permission': 'whileUsing',
+            'precision': 'fine',
+          }
+        ],
+        [
+          'setLocation',
+          {
+            'lat': -33.86,
+            'lng': 151.21,
+            'accuracyMeters': 0.0,
+            'recordedAt': null,
+            'permission': null,
+            'precision': null,
+          }
+        ],
+      ]);
+    });
+
     test('invalid arguments throw without calling native', () {
       expect(() => SuprSend.user.set('name'), throwsArgumentError);
       expect(() => SuprSend.user.set({'a': 1}, 2), throwsArgumentError);

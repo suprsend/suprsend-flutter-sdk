@@ -4,6 +4,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:suprsend_flutter_sdk/suprsend_flutter_sdk.dart';
 
 import '../router/app_router.dart';
+import '../services/device_location.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
@@ -65,6 +66,23 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (e) {
       _toast('$label failed: $e');
     }
+  }
+
+  // Reads the device's location (asking for the permission first) and sends
+  // it. A failure to read the location comes back as an error response, so
+  // _run shows it like any other failed call.
+  Future<SSResponse> _setLocation() async {
+    final UserLocation location;
+    try {
+      location = await DeviceLocation.current();
+    } on DeviceLocationException catch (e) {
+      return SSResponse.fromMap({
+        'status': 'error',
+        'errorType': 'VALIDATION_ERROR',
+        'errorMessage': e.message,
+      });
+    }
+    return SuprSend.user.setLocation(location);
   }
 
   @override
@@ -200,6 +218,10 @@ class _HomeScreenState extends State<HomeScreen> {
                           () => SuprSend.user.setPreferredLanguage('en')),
                       _action('Set timezone',
                           () => SuprSend.user.setTimezone('Asia/Kolkata')),
+                      _section('LOCATION'),
+                      // Asks for the location permission and sends the
+                      // device's location.
+                      _action('Set location', _setLocation),
                       _section('EVENTS'),
                       _action(
                         'Track event',

@@ -43,8 +43,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     await _switchTenant(tenant, 'Changed tenant to $tenant', 'Change tenant');
   }
 
-  // Back to the default tenant. On iOS this needs Swift Package Manager; this
-  // example builds iOS with CocoaPods, so there it shows UNSUPPORTED_ACTION.
+  // Back to the default tenant.
   Future<void> _clearTenant() async {
     await _switchTenant(null, 'Cleared tenant', 'Clear tenant');
   }

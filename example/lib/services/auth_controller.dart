@@ -72,8 +72,7 @@ class AuthController extends ChangeNotifier {
 
   // Switches the active tenant on the current session and persists it for restore().
   // A null tenantId clears it. Pass pushTokenAction (copy/move) to also attach this device's push
-  // token to the new tenant. On iOS, clearing and copy/move need Swift Package Manager, and this
-  // example builds iOS with CocoaPods.
+  // token to the new tenant.
   Future<SSResponse> changeTenant(String? tenantId) async {
     final response = await SuprSend.changeTenant(tenantId);
     if (!response.isSuccess) return response;

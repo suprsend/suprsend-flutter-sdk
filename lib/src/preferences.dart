@@ -13,9 +13,6 @@ import 'ss_response.dart';
 ///   `SuprSend.emitter`.
 /// - [updateDigestScheduleInCategory] and [updatePropertiesInCategory] are sent
 ///   immediately and return the server's reply.
-///
-/// On iOS, preferences need the app to build with Swift Package Manager. With
-/// CocoaPods every method returns an `UNSUPPORTED_ACTION` error.
 class SuprSendPreferences {
   SuprSendPreferences._(this._channel);
 

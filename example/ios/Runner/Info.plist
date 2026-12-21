@@ -52,6 +52,9 @@
 	</array>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<!-- Shown when the "Set location" button asks for the location permission. -->
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Your location is sent to SuprSend when you tap Set location.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>

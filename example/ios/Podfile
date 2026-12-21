@@ -33,6 +33,9 @@ target 'Runner' do
 
   flutter_install_all_ios_pods File.dirname(File.realpath(__FILE__))
 
+  # The plugin needs SuprSendSwift 2.2.0+, which CocoaPods gets from the GitHub tag.
+  pod 'SuprSendSwift', :git => 'https://github.com/suprsend/suprsend-swift-sdk.git', :tag => '2.2.0'
+
   target 'RunnerTests' do
     inherit! :search_paths
   end
@@ -40,10 +43,10 @@ end
 
 # Notification Service Extension: links SuprSendSwift for rich (image/media)
 # notifications. This target doesn't depend on the plugin, so it names the pod
-# directly — unversioned, so it follows whatever the plugin's podspec pins.
+# directly, from the same tag as the Runner target.
 target 'NotificationService' do
   use_frameworks!
-  pod 'SuprSendSwift'
+  pod 'SuprSendSwift', :git => 'https://github.com/suprsend/suprsend-swift-sdk.git', :tag => '2.2.0'
 end
 
 post_install do |installer|

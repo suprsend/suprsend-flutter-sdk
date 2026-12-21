@@ -6,13 +6,6 @@ Build a notification preference center in your Flutter app: fetch, display and u
 
 - Integration of the [Flutter SDK](../README.md#integration-steps), with the user identified
 - [Configure preference categories](https://docs.suprsend.com/docs/user-preferences#setting-up-preference-categories) on SuprSend dashboard
-- On iOS, an app that builds with Swift Package Manager:
-
-| Platform | Preferences |
-| :--- | :--- |
-| Android | Supported. |
-| iOS, app builds with Swift Package Manager | Supported. |
-| iOS, app builds with CocoaPods | Not supported. Every method returns an `UNSUPPORTED_ACTION` error, because CocoaPods only provides `SuprSendSwift` 2.0.0. See [iOS installation](../README.md#ios) to switch to Swift Package Manager. |
 
 ## Understanding preference structure
 

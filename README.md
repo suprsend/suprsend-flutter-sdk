@@ -40,19 +40,30 @@ flutter pub get
 
 ### iOS
 
-The plugin supports both Swift Package Manager (SwiftPM) and CocoaPods. Flutter picks one for you:
+Set the iOS deployment target to 15.0: `platform :ios, '15.0'` in `ios/Podfile`, or the Runner target's **Minimum Deployments** in Xcode.
 
-| Your app | iOS dependencies come from |
+The plugin works with Swift Package Manager (SwiftPM) and with CocoaPods. Flutter picks one for you:
+
+| Your app | Package manager |
 | --- | --- |
-| Flutter 3.44+ (default) | SwiftPM |
+| Flutter 3.44+ | SwiftPM |
 | Flutter 3.24–3.43 with `flutter config --enable-swift-package-manager` | SwiftPM |
-| Flutter below 3.44 by default, or SwiftPM turned off | CocoaPods |
+| Any other setup | CocoaPods |
 
-[Preferences](doc/PREFERENCES.md), `changeTenant`'s `pushTokenAction` and clearing the tenant with `changeTenant(null)` need SwiftPM on iOS. With CocoaPods they return an `UNSUPPORTED_ACTION` error.
+`import SuprSendSwift` works the same with both, in `AppDelegate.swift` and in a Notification Service Extension.
 
-In both cases, set the iOS deployment target to 15.0. That's `platform :ios, '15.0'` in `ios/Podfile` for CocoaPods, or the Runner target's **Minimum Deployments** in Xcode for SwiftPM. `import SuprSendSwift` works the same in `AppDelegate.swift` and in a Notification Service Extension with either.
+#### SwiftPM
 
-**CocoaPods:** run `pod install` as usual. CocoaPods trunk is read-only and its newest `SuprSendSwift` is `2.0.0`. To get newer native SDK fixes, pin a release from GitHub in your `ios/Podfile`. Put the pin in the `Runner` target and in your Notification Service Extension target, if you have one:
+Nothing to add. Flutter fetches `suprsend-swift-sdk` 2.2.0 or newer.
+
+If your app used CocoaPods before, for example before upgrading to Flutter 3.44+:
+
+1. Remove the `pod 'SuprSendSwift'` line from the `Runner` target in `ios/Podfile`.
+2. If you have a Notification Service Extension that gets `pod 'SuprSendSwift'` from the Podfile, move it to the Swift package. Follow Step 5 of the [iOS push setup](doc/IOS_PUSH_SETUP.md). Otherwise the build fails with `Undefined symbol: SuprSend.SuprSendNotificationService`.
+
+#### CocoaPods
+
+The plugin needs `SuprSendSwift` 2.2.0 or newer. CocoaPods' own registry doesn't have it, so add this line to `ios/Podfile` to get it from GitHub, then run `pod install`:
 
 ```ruby
 target 'Runner' do
@@ -62,10 +73,18 @@ target 'Runner' do
 end
 ```
 
-**SwiftPM:** nothing to add for the app itself. Flutter fetches `suprsend-swift-sdk` 2.2.0 or newer. If an existing app switches to SwiftPM, for example by upgrading to Flutter 3.44+:
+If you have a Notification Service Extension, its target must use the same line instead of a plain `pod 'SuprSendSwift'` (see Step 5 of the [iOS push setup](doc/IOS_PUSH_SETUP.md)). Otherwise `pod install` fails with `There are multiple dependencies with different sources for SuprSendSwift`.
 
-- Remove any `pod 'SuprSendSwift'` line from the `Runner` target in `ios/Podfile`.
-- If you have a Notification Service Extension that gets `pod 'SuprSendSwift'` from the Podfile, move it to the Swift package (Step 5 of the [iOS push setup](doc/IOS_PUSH_SETUP.md)). Otherwise the build fails while linking the extension, with errors like `Undefined symbol: SuprSend.SuprSendNotificationService`. The extension's code doesn't change.
+Without the line, `pod install` fails with the error below. Ignore any hint CocoaPods prints after it, such as a higher deployment target; the fix is the line above.
+
+```
+[!] CocoaPods could not find compatible versions for pod "SuprSendSwift":
+  In Podfile:
+    suprsend_flutter_sdk (from `.symlinks/plugins/suprsend_flutter_sdk/ios`) was resolved to 4.0.0, which depends on
+      SuprSendSwift (~> 2.2)
+```
+
+Add the line only when your app builds with CocoaPods. With SwiftPM it would link the native SDK twice.
 
 ## Integration Steps
 
@@ -152,58 +171,8 @@ final response = await SuprSend.changeTenant(
 
 | Parameter         | Description                                                                                                                                                                                      |
 | :---------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| tenantId\*        | Tenant to switch to. Later events and preference calls use it. Pass `null` or `''` to clear the active tenant, so later calls use the default tenant. On iOS, clearing needs SwiftPM (SuprSendSwift 2.2.0+); with CocoaPods it returns an `UNSUPPORTED_ACTION` error. |
-| pushTokenAction   | What happens to this device's push token. `none` leaves it on the current tenant, `copy` also attaches it to the new tenant, `move` moves it there. If attaching fails, the previous tenant is restored and the error is returned. On iOS, `copy` and `move` need SwiftPM. |
-
-## Track events
-
-```dart
-await SuprSend.track('product_viewed', {'product_id': 'p-42'});
-
-// Attribute one event to a tenant without changing the active tenant.
-await SuprSend.track('invoice_paid', {'amount': 120}, const TrackOptions(tenantId: 'acme'));
-```
-
-## Update user profile
-
-Set the user's channels, properties, language and timezone with `SuprSend.user`:
-
-```dart
-await SuprSend.user.addEmail('user@example.com');
-await SuprSend.user.addSMS('+15555550100');
-
-await SuprSend.user.set('name', 'John Doe');
-await SuprSend.user.set({'plan': 'pro', 'designation': 'manager'});
-await SuprSend.user.increment('login_count', 1);
-await SuprSend.user.unset('plan');
-
-await SuprSend.user.setPreferredLanguage('en');
-await SuprSend.user.setTimezone('America/Bogota');
-```
-
-See [Events and User methods](doc/EVENTS_AND_USER_METHODS.md) for every method, including Slack, MS Teams, `setOnce`, `append` and `remove`.
-
-## Preferences
-
-Let users choose which notifications they receive, per category and per channel:
-
-```dart
-final response = await SuprSend.user.preferences.getPreferences();
-await SuprSend.user.preferences.updateCategoryPreference('newsletter', PreferenceOptions.optOut);
-
-SuprSend.emitter.on(SSEmitterEvent.preferencesUpdated, (response) {
-  // response.body is the full, current preference data.
-});
-```
-
-See [Preferences](doc/PREFERENCES.md) for the full API. On iOS, preferences need SwiftPM.
-
-## Push Notifications
-
-Push is configured natively on each platform. Follow the platform-specific guide:
-
-- [iOS Push Setup (APNs)](doc/IOS_PUSH_SETUP.md)
-- [Android Push Setup (FCM)](doc/ANDROID_PUSH_SETUP.md)
+| tenantId\*        | Tenant to switch to. Later events and preference calls use it. Pass `null` or `''` to clear the active tenant, so later calls use the default tenant. |
+| pushTokenAction   | What happens to this device's push token. `none` leaves it on the current tenant, `copy` also attaches it to the new tenant, `move` moves it there. If attaching fails, the previous tenant is restored and the error is returned. |
 
 ## Logging
 
@@ -244,7 +213,7 @@ Preference methods return a subclass of `SSResponse` that also has a typed `body
 | `TOKEN_EXPIRED`      | The `userToken` has expired.                                                                                                          |
 | `PERMISSION_DENIED`  | The server refused the request.                                                                                                       |
 | `NOT_FOUND`          | The server didn't find the resource.                                                                                                  |
-| `UNSUPPORTED_ACTION` | The action isn't supported. On iOS with CocoaPods, preferences and some `changeTenant` options return it (see [iOS](#ios)).            |
+| `UNSUPPORTED_ACTION` | The action isn't supported.                                                                                                           |
 | `UNKNOWN_ERROR`      | Anything else, including an unexpected error in the SDK.                                                                              |
 
 `errorType` and `errorMessage` can be `null` when the server gives no reason.

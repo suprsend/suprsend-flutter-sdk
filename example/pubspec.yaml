@@ -51,6 +51,9 @@ dependencies:
   # Fetches the SuprSend user token (JWT) from your backend.
   http: ^1.2.0
 
+  # Reads the device's location and asks for the location permission (12.x = last for Flutter 3.19 / Dart 3.3).
+  geolocator: ^12.0.0
+
 dev_dependencies:
   integration_test:
     sdk: flutter
