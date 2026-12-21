@@ -10,6 +10,14 @@ Copy `.env.example` to `.env` and set your SuprSend workspace public key:
 SUPRSEND_PUBLIC_KEY=your-public-key
 ```
 
+## Preferences
+
+**Home → Notification preferences** loads the user's preferences with
+`SuprSend.user.preferences`, lets you toggle categories, channels and overall
+channel preferences, and re-renders when `SuprSend.emitter` reports the server's
+result. On iOS this example builds with CocoaPods, so the screen shows an
+`UNSUPPORTED_ACTION` error there; preferences on iOS need Swift Package Manager.
+
 ## iOS push notifications (APNs)
 
 Push is handled natively on iOS. This example already includes the setup:
@@ -47,6 +55,28 @@ final class NotificationService: SuprSendNotificationService {
 
 See the [iOS APNs push guide](https://docs.suprsend.com/docs/ios-apns-push) for
 full details.
+
+### Swift Package Manager vs CocoaPods
+
+This example builds its iOS dependencies with **CocoaPods**, and its Notification
+Service Extension gets `SuprSendSwift` from the Podfile. Flutter 3.44+ uses
+Swift Package Manager by default. To run the example as-is on those versions,
+turn SwiftPM off for your machine first. (The per-project `pubspec.yaml` switch
+isn't used because this repo's pinned Flutter 3.19.6 rejects it.)
+
+```sh
+flutter config --no-enable-swift-package-manager
+```
+
+To try the example with SwiftPM instead:
+
+1. Clone the repo into a folder named `suprsend_flutter_sdk`. Flutter's
+   SwiftPM integration for plugin examples needs the repo folder name to match
+   the plugin name.
+2. Move the extension to the Swift package, as described in Step 5 of the
+   [iOS push setup](../doc/IOS_PUSH_SETUP.md).
+
+Don't commit the resulting `Runner.xcodeproj` changes.
 
 ## Getting Started
 

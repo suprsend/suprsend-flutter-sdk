@@ -1,5 +1,7 @@
 # Migrating to v3 from v2
 
+> 📘 The latest version of this SDK is v4. After the steps below, follow [Migrating to v4 from v3](MIGRATION_FROM_V3.md) as well.
+
 Migrating from v2 to v3 has breaking changes, as we have made some architectural level changes. Refer the v2 SDK [documentation](https://github.com/suprsend/suprsend-flutter-sdk-old/blob/main/docs) . Following are changes in detail:
 
 ### Installation
