@@ -192,6 +192,25 @@ public class SuprsendFlutterSdkPlugin: NSObject, FlutterPlugin {
       let token = args["token"] as? String ?? ""
       Task { self.reply(result, await user.removeiOSPush(token)) }
 
+    case "setLocation":
+      #if SUPRSEND_SPM
+      // A missing number becomes NaN, which the native SDK rejects with a validation error.
+      let lat = (args["lat"] as? NSNumber)?.doubleValue ?? .nan
+      let lng = (args["lng"] as? NSNumber)?.doubleValue ?? .nan
+      let accuracyMeters = (args["accuracyMeters"] as? NSNumber)?.doubleValue ?? .nan
+      // Epoch milliseconds from Dart; without it the time of this call is sent.
+      let recordedAt = (args["recordedAt"] as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue / 1000) } ?? Date()
+      let permission = self.locationPermission(args["permission"] as? String)
+      let precision = args["precision"] as? String
+      Task {
+        self.reply(result, await user.setLocation(
+          lat: lat, lng: lng, accuracyMeters: accuracyMeters,
+          recordedAt: recordedAt, permission: permission, precision: precision))
+      }
+      #else
+      self.replyUnsupported(result, "setLocation on iOS needs Swift Package Manager (SuprSendSwift 2.2.0+)")
+      #endif
+
     case "getPreferences",
          "getCategories",
          "getCategory",
@@ -262,6 +281,19 @@ public class SuprsendFlutterSdkPlugin: NSObject, FlutterPlugin {
       }
     }
     return out
+  }
+
+  private func locationPermission(_ name: String?) -> LocationPermission? {
+    switch name {
+    case "always": return .always
+    case "whileUsing": return .whileUsing
+    case "granted": return .granted
+    case "denied": return .denied
+    case "restricted": return .restricted
+    case "prompt": return .prompt
+    case "unknown": return .unknown
+    default: return nil
+    }
   }
   #else
   private func floatProps(_ args: [String: Any]) -> [String: Float] {

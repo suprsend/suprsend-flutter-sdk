@@ -14,6 +14,8 @@ import app.suprsend.base.ResponseCallback
 import app.suprsend.log.LogLevel
 import app.suprsend.model.ApiResponse
 import app.suprsend.model.ResponseError
+import app.suprsend.user.LocationPermission
+import app.suprsend.user.UserLocation
 import app.suprsend.user.preference.CategoriesAPIResponse
 import app.suprsend.user.preference.CategoryAPIResponse
 import app.suprsend.user.preference.ChannelLevelPreferenceOptions
@@ -109,6 +111,7 @@ class SuprsendFlutterSdkPlugin : FlutterPlugin, MethodCallHandler {
       "removeMSTeams" -> respond(result) { user.removeMSTeams(requireJson(call, "value"), it) }
       "setPreferredLanguage" -> respond(result) { user.setPreferredLanguage(stringValue(call), it) }
       "setTimezone" -> respond(result) { user.setTimezone(stringValue(call), it) }
+      "setLocation" -> respond(result) { user.setLocation(userLocation(call), it) }
       "setAndroidFcmPush" -> respond(result) { user.addFcmPush(call.argument<String>("token") ?: "", it) }
       "removeAndroidFcmPush" -> respond(result) { user.removeFcmPush(call.argument<String>("token") ?: "", it) }
 
@@ -125,6 +128,26 @@ class SuprsendFlutterSdkPlugin : FlutterPlugin, MethodCallHandler {
       else -> result.notImplemented()
     }
   }
+
+  // Dart sends doubles, and recordedAt as epoch milliseconds (an Int or a Long on this side). A missing
+  // number becomes NaN, which the native SDK rejects with a validation error.
+  private fun userLocation(call: MethodCall) = UserLocation(
+    lat = call.argument<Number>("lat")?.toDouble() ?: Double.NaN,
+    lng = call.argument<Number>("lng")?.toDouble() ?: Double.NaN,
+    accuracyMeters = call.argument<Number>("accuracyMeters")?.toDouble() ?: Double.NaN,
+    recordedAt = call.argument<Number>("recordedAt")?.toLong(),
+    permission = when (call.argument<String>("permission")) {
+      "always" -> LocationPermission.ALWAYS
+      "whileUsing" -> LocationPermission.WHILE_USING
+      "granted" -> LocationPermission.GRANTED
+      "denied" -> LocationPermission.DENIED
+      "restricted" -> LocationPermission.RESTRICTED
+      "prompt" -> LocationPermission.PROMPT
+      "unknown" -> LocationPermission.UNKNOWN
+      else -> null
+    },
+    precision = call.argument<String>("precision"),
+  )
 
   private fun configure(call: MethodCall, result: Result) {
     val publicKey = call.argument<String>("publicKey")

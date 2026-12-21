@@ -295,6 +295,49 @@ void main() {
         success: true);
   }, timeout: timeout);
 
+  testWidgets('4b location', (tester) async {
+    _group = 'location';
+    await _freshSession();
+    final u = SuprSend.user;
+    // On iOS with CocoaPods the plugin answers UNSUPPORTED_ACTION for every call.
+    final unsupported = _fullFeatures ? null : 'UNSUPPORTED_ACTION';
+    await _step(
+        'setLocation required only',
+        () => u.setLocation(
+            const UserLocation(lat: 12.9716, lng: 77.5946, accuracyMeters: 20)),
+        success: _fullFeatures,
+        errorType: unsupported);
+    await _step(
+        'setLocation all fields',
+        () => u.setLocation(UserLocation(
+            lat: 12.9716,
+            lng: 77.5946,
+            accuracyMeters: 15.5,
+            recordedAt: DateTime.now().subtract(const Duration(minutes: 1)),
+            permission: LocationPermission.whileUsing,
+            precision: _isAndroid ? 'fine' : 'fullAccuracy')),
+        success: _fullFeatures,
+        errorType: unsupported);
+    await _step(
+        'setLocation lat out of range',
+        () => u.setLocation(
+            const UserLocation(lat: 91, lng: 77.5946, accuracyMeters: 20)),
+        success: false,
+        errorType: unsupported ?? 'VALIDATION_ERROR');
+    await _step(
+        'setLocation lng out of range',
+        () => u.setLocation(
+            const UserLocation(lat: 12.9716, lng: -181, accuracyMeters: 20)),
+        success: false,
+        errorType: unsupported ?? 'VALIDATION_ERROR');
+    await _step(
+        'setLocation negative accuracy',
+        () => u.setLocation(
+            const UserLocation(lat: 12.9716, lng: 77.5946, accuracyMeters: -1)),
+        success: false,
+        errorType: unsupported ?? 'VALIDATION_ERROR');
+  }, timeout: timeout);
+
   testWidgets('5 channels', (tester) async {
     _group = 'channels';
     await _freshSession();

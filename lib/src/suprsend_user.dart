@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import 'options.dart';
 import 'preferences.dart';
 import 'ss_response.dart';
 
@@ -156,6 +157,26 @@ class SuprSendUser {
   /// Sets the user's timezone as an IANA name, e.g. `America/New_York`.
   Future<SSResponse> setTimezone(String timezone) =>
       _invoke('setTimezone', {'value': timezone});
+
+  /// Sends the user's location for the active tenant (set in
+  /// `SuprSend.identify` or `SuprSend.changeTenant`), or for the default
+  /// tenant when none is set. With a user token, the active tenant must be in
+  /// the token's `scope.tenant_id`.
+  ///
+  /// A latitude, longitude or accuracy that is out of range returns a
+  /// `VALIDATION_ERROR` and nothing is sent.
+  ///
+  /// On iOS this needs Swift Package Manager (SuprSendSwift 2.2.0+); with
+  /// CocoaPods it returns an `UNSUPPORTED_ACTION` error.
+  Future<SSResponse> setLocation(UserLocation location) =>
+      _invoke('setLocation', {
+        'lat': location.lat,
+        'lng': location.lng,
+        'accuracyMeters': location.accuracyMeters,
+        'recordedAt': location.recordedAt?.millisecondsSinceEpoch,
+        'permission': location.permission?.name,
+        'precision': location.precision,
+      });
 
   /// Adds a push token: the APNs token on iOS, the FCM token on Android.
   ///

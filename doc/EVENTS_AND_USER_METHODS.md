@@ -1,6 +1,6 @@
 # Events and User methods
 
-Track events and update the user's profile (channels, properties, language and timezone) from your Flutter app.
+Track events and update the user's profile (channels, properties, language, timezone and location) from your Flutter app.
 
 Call [`SuprSend.identify`](../README.md#step-2-authenticate-user) first and wait for it to finish. Before that, these methods return a `VALIDATION_ERROR` with the message "User isn't authenticated. Call identify method before performing any action", and send nothing.
 
@@ -191,6 +191,51 @@ await SuprSend.user.unset(['wishlist', 'cart']);
 >
 > - Keys starting with `$` or `ss_` are reserved for SuprSend and are ignored.
 > - The property methods throw an `ArgumentError` right away, without sending a request, when the arguments don't fit either form. For example: a key without a value, a map together with a value, a map key that isn't a `String`, or a value that isn't a number in `increment`.
+
+### Set location
+
+Sends the user's location to SuprSend. The location is recorded against the active tenant set in `identify` or [changeTenant](../README.md#change-active-tenant), or against the `default` tenant if none is set.
+
+The SDK doesn't read the device's location or ask for the location permission. Get both from the location package your app uses and pass them in.
+
+```dart
+// syntax
+await SuprSend.user.setLocation(UserLocation(
+  lat: double,
+  lng: double,
+  accuracyMeters: double,
+  recordedAt: DateTime?,
+  permission: LocationPermission?,
+  precision: String?,
+));
+
+// example
+await SuprSend.user.setLocation(UserLocation(
+  lat: 12.9716,
+  lng: 77.5946,
+  accuracyMeters: 20,
+  recordedAt: DateTime.now(),
+  permission: LocationPermission.whileUsing,
+  precision: 'fine',
+));
+```
+
+| Properties       | Description |
+| :--------------- | :---------- |
+| lat\*            | Latitude, between -90 and 90. |
+| lng\*            | Longitude, between -180 and 180. |
+| accuracyMeters\* | Accuracy radius in meters, 0 or more. Locations less accurate than 500 meters are accepted but dropped by SuprSend. |
+| recordedAt       | When the location was captured. Defaults to the time of the call. |
+| permission       | The app's location permission state: `always`, `whileUsing`, `granted`, `denied`, `restricted`, `prompt` or `unknown`. Left out of the request when not passed. |
+| precision        | The location precision the user granted, as the OS reports it: `fine` or `coarse` on Android, `fullAccuracy` or `reducedAccuracy` on iOS. Sent as passed, with no checks. Left out of the request when not passed. |
+
+A `lat`, `lng` or `accuracyMeters` that is out of range returns a `VALIDATION_ERROR` and nothing is sent.
+
+On iOS this needs Swift Package Manager (SuprSendSwift 2.2.0+). With CocoaPods it returns an `UNSUPPORTED_ACTION` error.
+
+> **Warning**
+>
+> If you use a `userToken`, the active tenant must be in the token's `scope.tenant_id`. Otherwise the request fails with a scope mismatch error.
 
 ## Order of calls
 

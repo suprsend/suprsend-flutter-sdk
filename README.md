@@ -48,7 +48,7 @@ The plugin supports both Swift Package Manager (SwiftPM) and CocoaPods. Flutter 
 | Flutter 3.24–3.43 with `flutter config --enable-swift-package-manager` | SwiftPM |
 | Flutter below 3.44 by default, or SwiftPM turned off | CocoaPods |
 
-[Preferences](doc/PREFERENCES.md), `changeTenant`'s `pushTokenAction` and clearing the tenant with `changeTenant(null)` need SwiftPM on iOS. With CocoaPods they return an `UNSUPPORTED_ACTION` error.
+[Preferences](doc/PREFERENCES.md), `changeTenant`'s `pushTokenAction`, clearing the tenant with `changeTenant(null)` and `user.setLocation` need SwiftPM on iOS. With CocoaPods they return an `UNSUPPORTED_ACTION` error.
 
 In both cases, set the iOS deployment target to 15.0. That's `platform :ios, '15.0'` in `ios/Podfile` for CocoaPods, or the Runner target's **Minimum Deployments** in Xcode for SwiftPM. `import SuprSendSwift` works the same in `AppDelegate.swift` and in a Notification Service Extension with either.
 
@@ -181,7 +181,7 @@ await SuprSend.user.setPreferredLanguage('en');
 await SuprSend.user.setTimezone('America/Bogota');
 ```
 
-See [Events and User methods](doc/EVENTS_AND_USER_METHODS.md) for every method, including Slack, MS Teams, `setOnce`, `append` and `remove`.
+See [Events and User methods](doc/EVENTS_AND_USER_METHODS.md) for every method, including Slack, MS Teams, `setOnce`, `append`, `remove` and `setLocation`.
 
 ## Preferences
 

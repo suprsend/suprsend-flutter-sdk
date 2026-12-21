@@ -62,6 +62,10 @@ These type changes need no action in most apps:
   SuprSendSwift 2.2.0+; with CocoaPods it returns an `UNSUPPORTED_ACTION` error.
 - `SuprSend.track` takes an optional `TrackOptions(tenantId: ...)` that attributes
   one event to a tenant.
+- `user.setLocation(UserLocation(...))` sends the user's location for the
+  active tenant, with an optional `LocationPermission` and precision. On iOS
+  this needs Swift Package Manager; with CocoaPods it returns an
+  `UNSUPPORTED_ACTION` error.
 - `user.addSlack`, `user.removeSlack`, `user.addMSTeams` and `user.removeMSTeams`.
 - `user.set`, `setOnce`, `increment`, `append` and `remove` also take one key
   with its value, for example `user.set('name', 'Jane')`. `user.unset` also
