@@ -219,7 +219,7 @@ class SuprSend {
   /// returned.
   ///
   /// On iOS, clearing the tenant needs Swift Package Manager (SuprSendSwift
-  /// 2.1.3+). With CocoaPods, clearing and any [pushTokenAction] other than
+  /// 2.2.0+). With CocoaPods, clearing and any [pushTokenAction] other than
   /// [PushTokenAction.none] return an `UNSUPPORTED_ACTION` error.
   static Future<SSResponse> changeTenant(
     String? tenantId, {

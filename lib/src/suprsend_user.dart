@@ -10,7 +10,7 @@ import 'ss_response.dart';
 /// Call `SuprSend.identify` first: these methods act on the identified user.
 class SuprSendUser {
   /// Don't create a [SuprSendUser]; use `SuprSend.user`.
-  @Deprecated('Use SuprSend.user. Will be removed in 4.0.0.')
+  @Deprecated('Use SuprSend.user. Will be removed in 5.0.0.')
   SuprSendUser(MethodChannel channel) : this._(channel);
 
   SuprSendUser._(this._channel) : preferences = createPreferences(_channel);

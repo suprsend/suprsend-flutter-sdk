@@ -7,7 +7,7 @@
 #
 Pod::Spec.new do |s|
   s.name             = 'suprsend_flutter_sdk'
-  s.version          = '3.1.0'
+  s.version          = '4.0.0'
   s.summary          = 'SuprSend Flutter SDK.'
   s.description      = <<-DESC
 Flutter wrapper around the native SuprSend SDKs for user identification, event

@@ -18,7 +18,7 @@ let package = Package(
         .library(name: "suprsend-flutter-sdk", targets: ["suprsend_flutter_sdk"])
     ],
     dependencies: [
-        .package(url: "https://github.com/suprsend/suprsend-swift-sdk.git", from: "2.1.3")
+        .package(url: "https://github.com/suprsend/suprsend-swift-sdk.git", from: "2.2.0")
     ],
     targets: [
         .target(
@@ -33,7 +33,7 @@ let package = Package(
                 .process("PrivacyInfo.xcprivacy")
             ],
             swiftSettings: [
-                // SwiftPM always resolves SuprSendSwift 2.1.3+, so the plugin enables the
+                // SwiftPM always resolves SuprSendSwift 2.2.0+, so the plugin enables the
                 // features CocoaPods' 2.0.0 lacks (preferences, changeTenant's pushTokenAction).
                 // The podspec doesn't define it.
                 .define("SUPRSEND_SPM")

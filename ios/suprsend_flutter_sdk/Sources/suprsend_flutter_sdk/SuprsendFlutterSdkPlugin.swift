@@ -3,7 +3,7 @@ import UIKit
 import SuprSendSwift
 
 // Two native SDK versions build this file:
-// - Swift Package Manager (Package.swift) resolves SuprSendSwift 2.1.3+ and defines SUPRSEND_SPM:
+// - Swift Package Manager (Package.swift) resolves SuprSendSwift 2.2.0+ and defines SUPRSEND_SPM:
 //   preferences, preference events and changeTenant's pushTokenAction are available.
 // - CocoaPods (the podspec) resolves SuprSendSwift 2.0.0, the newest on the read-only trunk: those
 //   features reply UNSUPPORTED_ACTION. The non-SPM code must compile against 2.0.0 and 2.1.x.
@@ -83,7 +83,7 @@ public class SuprsendFlutterSdkPlugin: NSObject, FlutterPlugin {
       #if SUPRSEND_SPM
       let pushTokenAction: PushTokenAction = action == "copy" ? .copy : (action == "move" ? .move : .none)
       Task {
-        // SuprSendSwift 2.1.3+ clears the tenant for "".
+        // SuprSendSwift 2.2.0+ clears the tenant for "".
         self.reply(result, await client.changeTenant(tenantId: tenantId, pushTokenAction: pushTokenAction))
       }
       #else
@@ -93,7 +93,7 @@ public class SuprsendFlutterSdkPlugin: NSObject, FlutterPlugin {
       }
       // SuprSendSwift 2.0.0 would save "" as the tenant instead of clearing it.
       guard !tenantId.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-        self.replyUnsupported(result, "Clearing the tenant on iOS needs Swift Package Manager (SuprSendSwift 2.1.3+)")
+        self.replyUnsupported(result, "Clearing the tenant on iOS needs Swift Package Manager (SuprSendSwift 2.2.0+)")
         return
       }
       Task {
@@ -142,7 +142,7 @@ public class SuprsendFlutterSdkPlugin: NSObject, FlutterPlugin {
       Task { self.reply(result, await user.setOnce(properties: self.requireProps(args))) }
     case "increment":
       #if SUPRSEND_SPM
-      // SuprSendSwift 2.1.3+ takes any number and sends it at full precision.
+      // SuprSendSwift 2.2.0+ takes any number and sends it at full precision.
       Task { self.reply(result, await user.increment(properties: self.doubleProps(args))) }
       #else
       // SuprSendSwift 2.0.0 takes only Float, which keeps about 7 significant digits.
@@ -302,7 +302,7 @@ public class SuprsendFlutterSdkPlugin: NSObject, FlutterPlugin {
 }
 
 #if SUPRSEND_SPM
-// Preferences, available only with SuprSendSwift 2.1.3+ (Swift Package Manager).
+// Preferences, available only with SuprSendSwift 2.2.0+ (Swift Package Manager).
 extension SuprsendFlutterSdkPlugin {
   private func listenForPreferenceEvents() {
     let emitter = SuprSendClient.shared.emitter

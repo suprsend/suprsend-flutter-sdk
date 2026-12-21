@@ -763,6 +763,9 @@ void main() {
       await refreshCase('throws',
           (old, payload) async => throw StateError('e2e backend down'),
           maxMs: 15000);
+      // reset() removes the push token first, which asks the callback for a
+      // token once more. Log out here so that error is captured too.
+      await SuprSend.reset();
     } finally {
       FlutterError.onError = originalOnError;
     }
